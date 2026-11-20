@@ -1,9 +1,9 @@
 import { Agent, NODE, ANIM } from '@/lib/agent-types'
 import { COLORS, getStateColor, getAgentGroupColor, contextSegments } from '@/lib/colors'
 import {
-  AGENT_DRAW, CONTEXT_RING, STATS_OVERLAY, FOCUS_DIM_ALPHA, LABEL_STACK, FONT,
+  AGENT_DRAW, CONTEXT_RING, STATS_OVERLAY, FOCUS_DIM_ALPHA, LABEL_STACK, FONT, legibleWorldScale,
 } from '@/lib/canvas-constants'
-import { alphaHex } from '@/lib/utils'
+import { alphaHex, formatDuration } from '@/lib/utils'
 import { drawHexagon, glowStroke, snapToDevice, CLAUDE_SPARK_D, OPENAI_LOGO_D, OPENAI_LOGO_VIEWBOX } from './draw-misc'
 import { getAgentGlowSprite, getGlowSprite } from './render-cache'
 import { getNodeSizeMultiplier } from './node-size'
@@ -412,7 +412,16 @@ function drawLabelPass(
   ctx.restore()
 }
 
-function drawStatsOverlay(ctx: CanvasRenderingContext2D, agent: Agent, r: number) {
+function drawStatsOverlay(ctx: CanvasRenderingContext2D, agent: Agent, r: number, zoom = 1) {
+  // Magnified around the box's bottom-centre when zoomed out so its text stays legible
+  const k = legibleWorldScale(STATS_OVERLAY.fontSize, zoom)
+  const anchorY = agent.y - r - STATS_OVERLAY.yOffset + STATS_OVERLAY.boxHeight
+  ctx.save()
+  if (k !== 1) {
+    ctx.translate(agent.x, anchorY)
+    ctx.scale(k, k)
+    ctx.translate(-agent.x, -anchorY)
+  }
   const sy = agent.y - r - STATS_OVERLAY.yOffset
   ctx.fillStyle = COLORS.cardBgDark
   ctx.beginPath()
@@ -425,7 +434,8 @@ function drawStatsOverlay(ctx: CanvasRenderingContext2D, agent: Agent, r: number
   ctx.font = FONT.mono(STATS_OVERLAY.fontSize)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'top'
-  ctx.fillText(`${agent.toolCalls} tools \u00B7 ${agent.timeAlive.toFixed(1)}s`, agent.x, sy + STATS_OVERLAY.textPaddingY)
+  ctx.fillText(`${agent.toolCalls} tools \u00B7 ${formatDuration(agent.timeAlive)}`, agent.x, sy + STATS_OVERLAY.textPaddingY)
+  ctx.restore()
 }
 
 export function drawAgents(
@@ -520,7 +530,7 @@ export function drawAgents(
     alphaById.set(id, agent.opacity * dimMultiplier)
 
     if (showStats && agent.state !== 'complete') {
-      drawStatsOverlay(ctx, agent, r)
+      drawStatsOverlay(ctx, agent, r, zoomScale)
     }
 
     ctx.restore()

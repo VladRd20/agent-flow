@@ -5,6 +5,7 @@ import {
   HIT_DETECTION, TOOL_DRAW,
 } from '@/lib/canvas-constants'
 import { bubbleAlpha } from './bubble-utils'
+import { discoveryCardScale } from './draw-discoveries'
 import { getBubbleWorldRect, getToolWorldRect, getOverlayFrame } from './overlay-layout'
 
 /**
@@ -86,12 +87,17 @@ export function findDiscoveryAt(
   x: number,
   y: number,
   discoveries: Discovery[],
+  /** Camera zoom: cards are drawn magnified when zoomed out (see discoveryCardScale) */
+  zoom = 1,
 ): string | null {
+  const k = discoveryCardScale(zoom)
   for (const disc of discoveries) {
     if (disc.opacity < 0.1) continue
     // Match the card dimensions from drawDiscoveries
     const lines = disc.content.split('\n')
-    const { cardW, cardH } = getDiscoveryCardDimensions(disc.label, lines)
+    const dims = getDiscoveryCardDimensions(disc.label, lines)
+    const cardW = dims.cardW * k
+    const cardH = dims.cardH * k
     const cardX = disc.x - cardW / 2
     const cardY = disc.y - cardH / 2
     if (x >= cardX && x <= cardX + cardW && y >= cardY && y <= cardY + cardH) return disc.id
