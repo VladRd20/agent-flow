@@ -486,3 +486,16 @@ html[data-af-menu-open] .af-feed-pill {
 @media not all and (pointer: coarse) and (max-height: 500px) and (min-aspect-ratio: 3/2) {
   .af-vc-portrait-hide { display: none !important; pointer-events: none !important; }
 }
+
+/* ui-pass: chrome */
+@media (pointer: fine) {
+  /* Real (not just pseudo-element) 24px minimum for compact chrome controls */
+  .af-min24 { min-height: 24px; min-width: 24px; display: inline-flex; align-items: center; justify-content: center; }
+}
+@media (pointer: coarse) {
+  .af-row44 { min-height: 44px; }
+}
+.af-live-pulse {
+  box-shadow: 0 0 8px var(--af-live-dot), 0 0 16px rgba(102, 255, 170, 0.3);
+}
+.af-chrome-sep { width: 1px; align-self: stretch; min-height: 14px; flex-shrink: 0; }
