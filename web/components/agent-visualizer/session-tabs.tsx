@@ -1,12 +1,25 @@
 'use client'
 
-import { useEffect, useRef, useCallback, useState } from 'react'
+import { useEffect, useRef, useCallback, useState, useSyncExternalStore } from 'react'
 import { COLORS } from '@/lib/colors'
 import type { SessionInfo } from '@/lib/vscode-bridge'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { ALL_SESSIONS_ID } from '@/lib/all-sessions'
 import { allTabLabel, nextRunningSessionId, sessionCounts } from '@/lib/session-nav'
 import { decideFade, decideOverflow, type TabFade } from '@/lib/tab-overflow'
+
+const COARSE_QUERY = '(pointer: coarse)'
+function subscribeCoarse(cb: () => void) {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {}
+  const mql = window.matchMedia(COARSE_QUERY)
+  mql.addEventListener('change', cb)
+  return () => mql.removeEventListener('change', cb)
+}
+const getCoarse = () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(COARSE_QUERY).matches
+/** Touch-primary device (not merely a narrow window): decides whether hidden controls leave the tab order. */
+function useCoarsePointer() {
+  return useSyncExternalStore(subscribeCoarse, getCoarse, () => false)
+}
 
 interface SessionTabsProps {
   sessions: SessionInfo[]
@@ -24,6 +37,7 @@ export function SessionTabs({
   onCloseSession,
 }: SessionTabsProps) {
   const isMobile = useIsMobile()
+  const coarse = useCoarsePointer()
   const scrollerRef = useRef<HTMLDivElement>(null)
   const tabRefs = useRef<Map<string, HTMLElement>>(new Map())
   const tablistRef = useRef<HTMLDivElement>(null)
@@ -114,7 +128,7 @@ export function SessionTabs({
           return (
             <div
               ref={(el) => setTabRef(ALL_SESSIONS_ID, el)}
-              className="group snap-start rounded transition-all flex items-center flex-shrink-0"
+              className="group snap-start rounded transition-all flex items-center flex-shrink-0 min-h-6 af-row44"
               style={{
                 background: isSelected ? COLORS.tabSelectedBg : COLORS.tabInactiveBg,
                 border: `1px solid ${isSelected ? COLORS.tabSelectedBorder : COLORS.tabInactiveBorder}`,
@@ -130,7 +144,7 @@ export function SessionTabs({
                 data-tab-id={ALL_SESSIONS_ID}
                 tabIndex={focusableId === ALL_SESSIONS_ID ? 0 : -1}
                 onClick={() => onSelectSession(ALL_SESSIONS_ID)}
-                className="af-hit pl-1.5 py-0.5 pr-1.5 flex items-center gap-1 min-w-0 self-stretch"
+                className="af-hit af-min24 pl-1.5 py-0.5 pr-1.5 flex items-center gap-1 min-w-0 self-stretch"
                 style={{ whiteSpace: 'nowrap', color: 'inherit' }}
               >
                 <span
@@ -163,14 +177,14 @@ export function SessionTabs({
           const showGreen = isActive || hasActivity
           // Close is hover-revealed on desktop; touch has no hover, so show it on the selected tab
           const closeVisibility = isMobile
-            ? (isSelected ? 'opacity-70' : 'hidden')
+            ? (isSelected ? 'opacity-80' : 'hidden')
             // af-tab-close: globals.css shows it wherever hover is unavailable (touch tablets)
-            : `af-tab-close ${isSelected ? 'opacity-70' : 'opacity-0 group-hover:opacity-60'} focus-visible:opacity-100`
+            : `af-tab-close ${isSelected ? 'opacity-80' : 'opacity-0 group-hover:opacity-80'} focus-visible:opacity-100`
           return (
             <div
               key={session.id}
               ref={(el) => setTabRef(session.id, el)}
-              className={`group snap-start rounded transition-all flex items-center flex-shrink-0 ${isMobile ? 'min-w-28' : ''}`}
+              className={`group snap-start rounded transition-all flex items-center flex-shrink-0 min-h-6 af-row44 ${isMobile ? 'min-w-28' : ''}`}
               style={{
                 background: isSelected ? COLORS.tabSelectedBg : COLORS.tabInactiveBg,
                 border: `1px solid ${isSelected ? COLORS.tabSelectedBorder : COLORS.tabInactiveBorder}`,
@@ -184,9 +198,10 @@ export function SessionTabs({
                 aria-selected={isSelected}
                 aria-label={`${session.label}, ${isActive ? 'running' : hasActivity ? 'new activity' : 'idle'}`}
                 data-tab-id={session.id}
+                title={session.label}
                 tabIndex={focusableId === session.id ? 0 : -1}
                 onClick={() => onSelectSession(session.id)}
-                className="af-hit pl-1.5 py-0.5 pr-1 flex items-center gap-1 min-w-0 self-stretch"
+                className="af-hit af-min24 pl-1.5 py-0.5 pr-1 flex items-center gap-1 min-w-0 self-stretch"
                 style={{ whiteSpace: 'nowrap', color: 'inherit' }}
               >
                 <span
@@ -206,9 +221,9 @@ export function SessionTabs({
               <button
                 type="button"
                 aria-label={`Close session ${session.label}`}
-                tabIndex={isMobile && !isSelected ? -1 : 0}
-                className={`af-hit pr-1.5 pl-0.5 self-stretch transition-opacity ${closeVisibility}`}
-                style={{ color: COLORS.tabClose, fontSize: isMobile ? 11 : 8, lineHeight: '10px' }}
+                tabIndex={coarse && !isSelected ? -1 : 0}
+                className={`af-hit af-min24 pr-1.5 pl-0.5 self-stretch transition-opacity ${closeVisibility}`}
+                style={{ color: COLORS.tabClose, fontSize: isMobile ? 11 : 10, lineHeight: '10px' }}
                 onClick={(e) => {
                   e.stopPropagation()
                   onCloseSession(session.id)
@@ -225,7 +240,7 @@ export function SessionTabs({
           type="button"
           onClick={() => onSelectSession(nextRunningId)}
           aria-label="Jump to next running session"
-          className="af-hit snap-start flex-shrink-0 rounded px-2 py-0.5 flex items-center gap-1"
+          className="af-hit af-row44 snap-start flex-shrink-0 rounded px-2 py-0.5 flex items-center gap-1"
           style={{
             whiteSpace: 'nowrap',
             minHeight: 32,

@@ -13,6 +13,9 @@ import { getBottomInset } from "@/lib/layout-insets"
 import { useTopChromeInset } from "@/hooks/use-top-chrome-inset"
 import { useOfflineVisible } from "@/hooks/use-offline-visible"
 import type { AgentStatusSummary } from "@/lib/agent-status-summary"
+import { useMenuNav } from "@/hooks/use-menu-nav"
+import { OPEN_SHORTCUTS_EVENT } from "@/hooks/use-keyboard-shortcuts"
+import { ShortcutsSheet } from "./shortcuts-sheet"
 
 // ─── Mute/Unmute SVG Icons ───────────────────────────────────────────────────
 
@@ -38,9 +41,10 @@ function UnmutedIcon() {
 
 // ─── Toggle Button ──────────────────────────────────────────────────────────
 
-function ToggleButton({ active, onClick, children, style, activeColor, label }: {
+function ToggleButton({ active, onClick, children, style, activeColor, label, title }: {
   active: boolean
   label?: string
+  title?: string
   onClick: () => void
   children: React.ReactNode
   style?: React.CSSProperties
@@ -52,7 +56,8 @@ function ToggleButton({ active, onClick, children, style, activeColor, label }: 
       onClick={onClick}
       aria-pressed={active}
       aria-label={label}
-      className="af-hit px-1.5 py-0.5 rounded transition-all"
+      title={title}
+      className="af-hit af-min24 px-1.5 py-0.5 rounded transition-all"
       style={{
         background: active ? (activeColor?.bg ?? COLORS.toggleActive) : COLORS.toggleInactive,
         border: `1px solid ${COLORS.toggleBorder}`,
@@ -70,7 +75,7 @@ function ToggleButton({ active, onClick, children, style, activeColor, label }: 
 function connectionMeta(status: ConnectionStatus) {
   const color = status === 'watching' ? COLORS.complete
     : status === 'connected' ? COLORS.idle : COLORS.error
-  const label = status === 'watching' ? 'LIVE'
+  const label = status === 'watching' ? 'WATCHING'
     : status === 'connected' ? 'CONNECTED' : 'OFFLINE'
   return { color, label }
 }
@@ -126,7 +131,7 @@ function StatusSummary({ summary, onSelectAgent }: {
   onSelectAgent: (id: string) => void
 }) {
   const { active, waiting, error, firstWaitingId } = summary
-  if (active + waiting + error === 0) return null
+  const empty = active + waiting + error === 0
   const parts: React.ReactNode[] = []
   if (active > 0) parts.push(<span key="active">{active} active</span>)
   if (waiting > 0) {
@@ -138,7 +143,7 @@ function StatusSummary({ summary, onSelectAgent }: {
         onClick={() => onSelectAgent(firstWaitingId)}
         aria-label={`${label} for permission. Select the first one`}
         title="Select the first agent waiting for permission"
-        className="af-hit underline decoration-dotted underline-offset-2"
+        className="af-hit af-min24 underline decoration-dotted underline-offset-2"
         style={{ color: COLORS.waiting_permission }}
       >
         <span aria-hidden="true">⚠ </span>{label}
@@ -146,11 +151,31 @@ function StatusSummary({ summary, onSelectAgent }: {
     ) : <span key="waiting" style={{ color: COLORS.waiting_permission }}>⚠ {label}</span>)
   }
   if (error > 0) parts.push(<span key="error" style={{ color: COLORS.error }}><span aria-hidden="true">✕ </span>{error} error{error === 1 ? '' : 's'}</span>)
+  // Plain-text sentence for assistive tech; the live region stays mounted so changes are announced.
+  const sentence = empty ? '' : [
+    active > 0 ? `${active} active` : null,
+    waiting > 0 ? `${waiting} waiting for permission` : null,
+    error > 0 ? `${error} error${error === 1 ? '' : 's'}` : null,
+  ].filter(Boolean).join(', ')
   return (
-    <span className="whitespace-nowrap" aria-label="Agent status">
-      {parts.map((p, i) => <span key={i}>{i > 0 && <span aria-hidden="true" style={{ opacity: 0.6 }}> · </span>}{p}</span>)}
+    <span role="status" aria-live="polite" aria-atomic="true" className="whitespace-nowrap">
+      <span className="sr-only">{sentence}</span>
+      {!empty && (
+        <span>
+          {parts.map((p, i) => <span key={i}>{i > 0 && <span aria-hidden="true" style={{ opacity: 0.6 }}> · </span>}{p}</span>)}
+        </span>
+      )}
     </span>
   )
+}
+
+/** "Finished 3" label shared by the desktop toggle and the mobile menu (count hidden at 0). */
+function finishedLabel(base: string, n: number) {
+  return n > 0 ? `${base} ${n}` : base
+}
+
+function Sep() {
+  return <span aria-hidden="true" className="af-chrome-sep" style={{ background: COLORS.holoBorder10 }} />
 }
 
 // ─── Top Bar ────────────────────────────────────────────────────────────────
@@ -191,11 +216,15 @@ export interface TopBarProps {
 
 export const TopBar = memo(function TopBar(props: TopBarProps) {
   const isMobile = useIsMobile()
-  if (isMobile) return <MobileTopBar {...props} />
-  return <DesktopTopBar {...props} />
+  return (
+    <>
+      {isMobile ? <MobileTopBar {...props} /> : <DesktopTopBar {...props} />}
+      <ShortcutsSheet />
+    </>
+  )
 })
 
-// ─── Desktop Top Bar (unchanged) ────────────────────────────────────────────
+// ─── Desktop Top Bar ────────────────────────────────────────────
 
 function DesktopTopBar({
   sessions, selectedSessionId, sessionsWithActivity,
@@ -230,39 +259,50 @@ function DesktopTopBar({
       <div className="flex-1" />
 
       {/* Right-side info/controls */}
-      <div className="flex items-center gap-4 flex-shrink-0 pointer-events-auto" style={{ color: COLORS.textMuted }}>
+      <div className="flex items-center gap-3 flex-shrink-0 pointer-events-auto" style={{ color: COLORS.textMuted }}>
         <ConnectionIndicator status={connectionStatus} />
-        <span>
-          {agentCount} agents
-          {finishedCount > 0 && <span style={{ opacity: 0.6, marginLeft: 4 }}>+{finishedCount} finished</span>}
-        </span>
+        <span>{agentCount} agents</span>
         <StatusSummary summary={statusSummary} onSelectAgent={onSelectAgent} />
+        <Sep />
         <CostChip cost={totalCost} tokens={totalTokens} active={showCostOverlay} onToggle={() => onTogglePanel('cost')} />
         <CostLiveSummary cost={totalCost} tokens={totalTokens} />
+        <Sep />
 
         {/* Mutually exclusive panel group */}
         <div role="group" aria-label="Panels" className="flex items-center gap-1 px-1 py-0.5 rounded" style={{
           background: COLORS.holoBg03,
           border: `1px solid ${COLORS.holoBorder06}`,
         }}>
-          <ToggleButton active={showFileAttention} onClick={() => onTogglePanel('files')} style={{ background: showFileAttention ? undefined : 'transparent', border: 'none' }}>Files</ToggleButton>
-          <ToggleButton active={showTranscript} onClick={() => onTogglePanel('transcript')} style={{ background: showTranscript ? undefined : 'transparent', border: 'none' }}>Chat</ToggleButton>
-          <ToggleButton
-            active={showCostOverlay}
-            onClick={() => onTogglePanel('cost')}
-            activeColor={{ bg: COLORS.costActiveBg, text: COLORS.complete }}
-            style={{ background: showCostOverlay ? undefined : 'transparent', border: 'none' }}
-          >
-            $Cost
-          </ToggleButton>
+          <ToggleButton active={showFileAttention} onClick={() => onTogglePanel('files')} title="Files (f)" style={{ background: showFileAttention ? undefined : 'transparent', border: 'none' }}>Files</ToggleButton>
+          <ToggleButton active={showTranscript} onClick={() => onTogglePanel('transcript')} title="Chat (c)" style={{ background: showTranscript ? undefined : 'transparent', border: 'none' }}>Chat</ToggleButton>
         </div>
 
+        <Sep />
+
         {/* Independent toggles */}
-        <ToggleButton active={showTimeline} onClick={onToggleTimeline}>Timeline</ToggleButton>
-        <ToggleButton active={showFinished} onClick={onToggleFinished} label="Show finished agents">Finished</ToggleButton>
-        <ToggleButton active={!isMuted} onClick={onToggleMute} label={isMuted ? 'Unmute' : 'Mute'} style={{ border: `1px solid ${COLORS.toggleBorder}` }}>
+        <ToggleButton active={showTimeline} onClick={onToggleTimeline} title="Timeline (t)">Timeline</ToggleButton>
+        <ToggleButton
+          active={showFinished}
+          onClick={onToggleFinished}
+          label={finishedCount > 0 ? `Show finished agents (${finishedCount})` : 'Show finished agents'}
+          title={finishedCount > 0 ? `Show finished agents (${finishedCount})` : 'Show finished agents'}
+        >
+          {finishedLabel('Finished', finishedCount)}
+        </ToggleButton>
+        <ToggleButton active={!isMuted} onClick={onToggleMute} label={isMuted ? 'Unmute' : 'Mute'} title={isMuted ? 'Unmute (m)' : 'Mute (m)'} style={{ border: `1px solid ${COLORS.toggleBorder}` }}>
           {isMuted ? <MutedIcon /> : <UnmutedIcon />}
         </ToggleButton>
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT))}
+          aria-label="Keyboard shortcuts"
+          aria-haspopup="dialog"
+          title="Keyboard shortcuts (?)"
+          className="af-hit af-min24 rounded px-1.5 py-0.5"
+          style={{ background: COLORS.toggleInactive, border: `1px solid ${COLORS.toggleBorder}`, color: COLORS.textMuted }}
+        >
+          ?
+        </button>
       </div>
     </div>
   )
@@ -283,6 +323,8 @@ function MobileTopBar({
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const closeMenu = useCallback(() => setMenuOpen(false), [])
+  const menuPopRef = useRef<HTMLDivElement>(null)
+  const menuNav = useMenuNav(menuPopRef, menuOpen, closeMenu)
   const shortScreen = menuOpen && typeof window !== 'undefined' && window.innerHeight < 500
   const menuBottom = menuOpen ? getBottomInset() : 0
   useClickOutside(menuRef, closeMenu)
@@ -347,8 +389,10 @@ function MobileTopBar({
 
         {menuOpen && (
           <div
+            ref={menuPopRef}
             role="menu"
             aria-label="Panels"
+            {...menuNav}
             className={`absolute right-0 rounded gap-1 p-2 ${shortScreen ? 'grid' : 'flex flex-col'}`}
             style={{
               top: '100%',
@@ -361,19 +405,16 @@ function MobileTopBar({
               maxHeight: `calc(100vh - var(--af-sheet-top) - ${menuBottom}px - 8px)`,
               overflowY: 'auto',
               overscrollBehavior: 'contain',
-              background: 'rgba(10, 15, 30, 0.92)',
-              backdropFilter: 'blur(8px)',
-              WebkitBackdropFilter: 'blur(8px)',
+              background: 'var(--af-menu-bg)',
+              backdropFilter: 'blur(var(--af-blur))',
+              WebkitBackdropFilter: 'blur(var(--af-blur))',
               border: `1px solid ${COLORS.holoBorder06}`,
               boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
             }}
           >
             <div className="flex items-center justify-between gap-3 px-1 py-1" style={{ color: COLORS.textMuted, gridColumn: '1 / -1' }}>
               <ConnectionIndicator status={connectionStatus} />
-              <span className="whitespace-nowrap">
-                {agentCount} agents
-                {finishedCount > 0 && <span style={{ opacity: 0.6, marginLeft: 4 }}>+{finishedCount} finished</span>}
-              </span>
+              <span className="whitespace-nowrap">{agentCount} agents</span>
             </div>
             <div className="px-1 pb-1" style={{ color: COLORS.textMuted, gridColumn: '1 / -1' }}>
               <StatusSummary summary={statusSummary} onSelectAgent={(id) => { onSelectAgent(id); closeMenu() }} />
@@ -388,7 +429,7 @@ function MobileTopBar({
               activeColor={{ bg: COLORS.costActiveBg, text: COLORS.complete }}
             />
             <MobileMenuToggle label="Timeline" active={showTimeline} onClick={() => { onToggleTimeline(); closeMenu() }} />
-            <MobileMenuToggle label="Show finished" active={showFinished} onClick={() => { onToggleFinished(); closeMenu() }} />
+            <MobileMenuToggle label={finishedLabel('Show finished', finishedCount)} active={showFinished} onClick={() => { onToggleFinished(); closeMenu() }} />
             <MobileMenuToggle label={isMuted ? 'Unmute' : 'Mute'} active={!isMuted} onClick={() => { onToggleMute(); closeMenu() }} />
           </div>
         )}
