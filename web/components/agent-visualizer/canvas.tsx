@@ -653,8 +653,7 @@ export function AgentCanvas({
     >
       <canvas
         ref={mainCanvasRef}
-        role="img"
-        aria-label={ariaLabel ?? 'Agent graph'}
+        aria-hidden="true"
         style={{ width: dimensions.width, height: dimensions.height, touchAction: 'none' }}
         {...handlers}
         className="w-full h-full"
