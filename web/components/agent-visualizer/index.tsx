@@ -490,7 +490,7 @@ export function AgentVisualizer() {
         <div {...stopPropagationHandlers}>
           <AgentDetailCard
             agent={selectedAgent}
-            {...{ autoFocus: cardAutoFocus } /* plain `autoFocus={cardAutoFocus}` once AgentDetailCard declares the prop (ui-pass/b) */}
+            autoFocus={cardAutoFocus}
             onClose={selection.clearAgent}
             onOpenSession={isAllView && selectedAgent.sessionId ? () => handleOpenAgentSession(selectedAgent.id) : undefined}
             conversation={isMobile ? selectedConversation : undefined}
