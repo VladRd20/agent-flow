@@ -10,6 +10,7 @@ import { PanelHeader, SlidingPanel, stopPropagationHandlers } from './shared-ui'
 import { useAutoScroll } from '@/hooks/use-auto-scroll'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useFocusReturn } from '@/hooks/use-focus-return'
+import { dimToward } from '@/lib/dim-color'
 
 interface ChatPanelProps {
   visible: boolean
@@ -59,7 +60,7 @@ function AgentChatPanelImpl({
           display: 'flex',
           flexDirection: 'column',
           maxHeight: isMobile ? undefined : CARD.chat.maxHeight,
-          borderRadius: isMobile ? '12px 12px 0 0' : undefined,
+          borderRadius: isMobile ? 'var(--af-radius-sheet) var(--af-radius-sheet) 0 0' : undefined,
         }}
       >
         <PanelHeader onClose={onClose} className="mb-2 flex-shrink-0">
@@ -67,10 +68,10 @@ function AgentChatPanelImpl({
             className="w-1.5 h-1.5 rounded-full flex-shrink-0"
             style={{ background: stateColor, boxShadow: `0 0 6px ${stateColor}` }}
           />
-          <span className="text-[10px] font-mono tracking-wider truncate min-w-0" title={agentName} style={{ color: COLORS.textPrimary }}>
+          <span className="text-[length:var(--af-fs-title)] font-mono tracking-wider truncate min-w-0" title={agentName} style={{ color: COLORS.textPrimary }}>
             {agentName.toUpperCase()}
           </span>
-          <span className="text-[9px] font-mono capitalize flex-shrink-0" style={{ color: stateColor + '90' }}>
+          <span className="text-[length:var(--af-fs-meta)] font-mono capitalize flex-shrink-0" style={{ color: dimToward(stateColor, 0.6) }}>
             {agentState}
           </span>
         </PanelHeader>
@@ -86,7 +87,7 @@ function AgentChatPanelImpl({
         >
           {conversation.length === 0 ? (
             <div className="flex items-center justify-center h-full">
-              <p className="text-[10px] font-mono" style={{ color: COLORS.textMuted }}>
+              <p className="text-[length:var(--af-fs-body)] font-mono" style={{ color: COLORS.textMuted }}>
                 No messages yet...
               </p>
             </div>

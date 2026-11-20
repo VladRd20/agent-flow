@@ -13,6 +13,17 @@ const FIT_CLAMP_TOLERANCE = 0.85
 /** Screen px a main's label plate needs on each axis before neighbouring plates stop overlapping. */
 const LABEL_CLEAR_X = 170
 const LABEL_CLEAR_Y = 105
+/** Phone plates are truncated narrower (and shorter), so they clear sooner. */
+const LABEL_CLEAR_X_COMPACT = 120
+const LABEL_CLEAR_Y_COMPACT = 78
+/** Phone fit: screen px kept beside the outermost nodes for half a name plate, and below the lowest for its label stack. */
+const FIT_LABEL_HALF_W_COMPACT = 58
+const FIT_LABEL_ROOM_COMPACT = 62
+
+/** Phone-sized viewport (portrait or landscape): the fit reserves room for screen-constant labels. Desktop stays on the original rules. */
+export function isCompactFitViewport(d: { width: number; height: number }): boolean {
+  return d.width <= 768 || d.height <= 500
+}
 
 /**
  * Smallest zoom at which every pair of session mains keeps clear label plates
@@ -21,7 +32,7 @@ const LABEL_CLEAR_Y = 105
  * screen px horizontally OR vertically. 0 unless 2+ mains carry a sessionId
  * (the All view), so single-session fitting is untouched.
  */
-export function minLabelClearScale(agents: Iterable<Pick<Agent, 'isMain' | 'sessionId' | 'x' | 'y'>>): number {
+export function minLabelClearScale(agents: Iterable<Pick<Agent, 'isMain' | 'sessionId' | 'x' | 'y'>>, clearX = LABEL_CLEAR_X, clearY = LABEL_CLEAR_Y): number {
   const mains: { x: number; y: number }[] = []
   for (const a of agents) if (a.isMain && a.sessionId) mains.push(a)
   let need = 0
@@ -29,7 +40,7 @@ export function minLabelClearScale(agents: Iterable<Pick<Agent, 'isMain' | 'sess
     for (let j = i + 1; j < mains.length; j++) {
       const dx = Math.abs(mains[i].x - mains[j].x)
       const dy = Math.abs(mains[i].y - mains[j].y)
-      const pair = Math.min(dx > 0 ? LABEL_CLEAR_X / dx : Infinity, dy > 0 ? LABEL_CLEAR_Y / dy : Infinity)
+      const pair = Math.min(dx > 0 ? clearX / dx : Infinity, dy > 0 ? clearY / dy : Infinity)
       if (Number.isFinite(pair)) need = Math.max(need, pair)
     }
   }
@@ -217,9 +228,10 @@ export function computeFitTransform(input: FitInput, cache: FitCache): Transform
   // Padding is in screen px, not world units: world padding would eat most of
   // a short (landscape phone) viewport once zoomed out. Labels hang below
   // nodes at a constant screen size, so the bottom pad is larger.
-  const padX = clamp(dimensions.width * 0.08, 24, ANIM.viewportPadding)
+  const compact = isCompactFitViewport(dimensions)
+  const padX = Math.max(clamp(dimensions.width * 0.08, 24, ANIM.viewportPadding), compact ? FIT_LABEL_HALF_W_COMPACT : 0)
   const padTop = clamp(availH * 0.05, 12, 48)
-  const padBottom = padTop + FIT_LABEL_ROOM
+  const padBottom = padTop + (compact ? FIT_LABEL_ROOM_COMPACT : FIT_LABEL_ROOM)
   // Reserve the right-hand overlay, but never more than 40% of the width.
   // Name plates hang half their width beside a node, so keep a little extra clear of the chrome.
   const right = Math.min(rightInset > 0 ? rightInset + 56 : 0, dimensions.width * 0.4)
@@ -231,7 +243,10 @@ export function computeFitTransform(input: FitInput, cache: FitCache): Transform
   const natural = Math.min(innerW / boundsW, innerH / boundsH, FIT_MAX_SCALE)
   // All view: don't zoom out past the point where cluster labels collide. If that
   // clamps the zoom the graph no longer fits, so frame the top clusters (the user pans down).
-  const minScale = focusScope ? 0 : Math.min(minLabelClearScale(agents.values()), FIT_MAX_SCALE)
+  const minScale = focusScope ? 0 : Math.min(
+    compact ? minLabelClearScale(agents.values(), LABEL_CLEAR_X_COMPACT, LABEL_CLEAR_Y_COMPACT) : minLabelClearScale(agents.values()),
+    FIT_MAX_SCALE,
+  )
   // A graph that only just misses the label-clearance floor is shown whole (the declutter pass
   // hides colliding labels) rather than leaving its lowest node half under the control bar.
   const clamped = minScale > natural && natural < minScale * FIT_CLAMP_TOLERANCE

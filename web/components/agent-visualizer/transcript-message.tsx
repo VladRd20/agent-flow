@@ -28,13 +28,13 @@ export function TranscriptMessage({ message, compact = false, searchQuery, assis
     case 'user':
       return (
         <div
-          className="rounded px-2.5 py-2 text-[10px] font-mono leading-relaxed"
+          className="rounded px-2.5 py-2 text-[length:var(--af-fs-body)] font-mono leading-relaxed"
           style={{
             background: COLORS.userMsgBg,
             border: `1px solid ${COLORS.userMsgBorder}`,
           }}
         >
-          <div className="text-[9px] mb-1 font-semibold tracking-wider" style={{ color: COLORS.userLabel }}>USER</div>
+          <div className="text-[length:var(--af-fs-meta)] mb-1 font-semibold tracking-wider" style={{ color: COLORS.userLabel }}>USER</div>
           <div style={{ color: COLORS.userText }} className="whitespace-pre-wrap break-words">
             <HighlightText text={message.content} query={searchQuery} />
           </div>
@@ -44,13 +44,13 @@ export function TranscriptMessage({ message, compact = false, searchQuery, assis
     case 'assistant':
       return (
         <div
-          className="rounded px-2.5 py-2 text-[10px] font-mono leading-relaxed"
+          className="rounded px-2.5 py-2 text-[length:var(--af-fs-body)] font-mono leading-relaxed"
           style={{
             background: COLORS.panelSeparator,
             border: `1px solid ${COLORS.holoBorder08}`,
           }}
         >
-          <div className="text-[9px] mb-1 font-semibold tracking-wider" style={{ color: COLORS.assistantLabel }}>{assistantLabel}</div>
+          <div className="text-[length:var(--af-fs-meta)] mb-1 font-semibold tracking-wider" style={{ color: COLORS.assistantLabel }}>{assistantLabel}</div>
           <div style={{ color: COLORS.assistantText }} className="whitespace-pre-wrap break-words">
             <HighlightText text={compact ? message.content.slice(0, 200) + (message.content.length > 200 ? '...' : '') : message.content} query={searchQuery} />
           </div>
@@ -68,17 +68,17 @@ export function TranscriptMessage({ message, compact = false, searchQuery, assis
           onClick={() => setExpanded(!expanded)}
         >
           <div className="flex items-center gap-1.5">
-            <span className="text-[9px] font-semibold tracking-wider" style={{ color: COLORS.thinkingLabel }}>THINKING</span>
-            <span className="text-[9px]" style={{ color: COLORS.thinkingArrow }}>{expanded ? '▾' : '▸'}</span>
+            <span className="text-[length:var(--af-fs-meta)] font-semibold tracking-wider" style={{ color: COLORS.thinkingLabel }}>THINKING</span>
+            <span className="text-[length:var(--af-fs-meta)]" style={{ color: COLORS.thinkingArrow }}>{expanded ? '▾' : '▸'}</span>
             {!expanded && (
-              <span className="text-[9px] font-mono truncate opacity-50" style={{ color: COLORS.thinkingPreview }}>
+              <span className="text-[length:var(--af-fs-body)] font-mono truncate min-w-0" style={{ color: COLORS.thinkingPreviewDim }}>
                 {message.content.slice(0, 60)}...
               </span>
             )}
           </div>
           {expanded && (
             <div
-              className="mt-1.5 text-[9px] font-mono leading-relaxed whitespace-pre-wrap break-words"
+              className="mt-1.5 text-[length:var(--af-fs-body)] font-mono leading-relaxed whitespace-pre-wrap break-words"
               style={{ color: COLORS.thinkingTextExpanded, borderLeft: `2px solid ${COLORS.thinkingBorderLeft}`, paddingLeft: 8 }}
             >
               {compact ? message.content.slice(0, 500) : message.content}
@@ -97,8 +97,8 @@ export function TranscriptMessage({ message, compact = false, searchQuery, assis
           }}
         >
           <div className="flex items-center gap-1.5 mb-1">
-            <span className="text-[9px]" style={{ color: COLORS.userLabel }}>⚙</span>
-            <span className="text-[9px] font-mono font-semibold" style={{ color: COLORS.tool_calling }}>
+            <span className="text-[length:var(--af-fs-meta)]" style={{ color: COLORS.userLabel }}>⚙</span>
+            <span className="text-[length:var(--af-fs-meta)] font-mono font-semibold" style={{ color: COLORS.tool_calling }}>
               {message.toolName || 'Tool'}
             </span>
           </div>
@@ -110,7 +110,7 @@ export function TranscriptMessage({ message, compact = false, searchQuery, assis
               compact={compact}
             />
           ) : (
-            <div className="text-[9px] font-mono opacity-60" style={{ color: COLORS.assistantText }}>
+            <div className="text-[length:var(--af-fs-body)] font-mono" style={{ color: COLORS.toolArgsText }}>
               {message.content}
             </div>
           )}
@@ -122,7 +122,7 @@ export function TranscriptMessage({ message, compact = false, searchQuery, assis
       const isBash = message.toolName === 'Bash'
       return (
         <div
-          className="rounded px-2.5 py-1 text-[9px] font-mono"
+          className="rounded px-2.5 py-1 text-[length:var(--af-fs-body)] font-mono"
           style={{
             background: isBash ? COLORS.bashResultBg : COLORS.toolResultBg,
             border: `1px solid ${isBash ? COLORS.bashResultBorder : COLORS.toolResultBorder}`,
@@ -130,9 +130,9 @@ export function TranscriptMessage({ message, compact = false, searchQuery, assis
           }}
         >
           <div className="flex items-center gap-1.5 mb-0.5">
-            <span className="text-[9px] opacity-50">{isBash ? '$' : '✓'}</span>
+            <span className="text-[length:var(--af-fs-meta)]">{isBash ? '$' : '✓'}</span>
             {message.toolName && (
-              <span className="text-[9px] opacity-60">{message.toolName}</span>
+              <span className="text-[length:var(--af-fs-meta)]">{message.toolName}</span>
             )}
           </div>
           <div className={isBash ? 'whitespace-pre-wrap leading-relaxed' : ''}>
@@ -144,7 +144,7 @@ export function TranscriptMessage({ message, compact = false, searchQuery, assis
 
     default:
       return (
-        <div className="rounded px-2.5 py-1.5 text-[10px] font-mono" style={{ color: COLORS.textFaint }}>
+        <div className="rounded px-2.5 py-1.5 text-[length:var(--af-fs-body)] font-mono" style={{ color: COLORS.textFaint }}>
           {message.content}
         </div>
       )

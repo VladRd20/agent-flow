@@ -539,6 +539,17 @@ export function screenFontPx(level: TypeLevel, zoom: number, coarse = false): nu
   return Math.min(t.max + bump, Math.max(t.min + bump, Math.round(raw * 2) / 2 + bump))
 }
 
+/**
+ * Scale factor for small text drawn in world space (discovery cards, stats box) so it renders at
+ * no less than `minPx` CSS px when zoomed out: 1 at or above that zoom, growing as the camera
+ * zooms out, capped at `maxScale` so a far-out overview never sprouts giant cards.
+ */
+export function legibleWorldScale(baseFontPx: number, zoom: number, minPx: number = TYPE.caption.min, maxScale = 3): number {
+  const z = zoom > 0 && Number.isFinite(zoom) ? zoom : 1
+  if (!(baseFontPx > 0)) return 1
+  return Math.min(maxScale, Math.max(1, minPx / (baseFontPx * z)))
+}
+
 // ─── Overlay (label stack / bubble / tool card) layout, screen px ──────────
 
 export const LABEL_STACK = {

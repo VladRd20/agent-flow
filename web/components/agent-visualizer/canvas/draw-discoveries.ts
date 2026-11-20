@@ -1,6 +1,6 @@
 import { Agent, Discovery } from '@/lib/agent-types'
 import { COLORS, getDiscoveryTypeColor } from '@/lib/colors'
-import { getDiscoveryCardDimensions, FONT } from '@/lib/canvas-constants'
+import { getDiscoveryCardDimensions, FONT, legibleWorldScale } from '@/lib/canvas-constants'
 import { glowStroke } from './draw-misc'
 import { truncateText } from './draw-misc'
 
@@ -23,12 +23,26 @@ export function drawDiscoveryConnections(ctx: CanvasRenderingContext2D, discover
   }
 }
 
-export function drawDiscoveries(ctx: CanvasRenderingContext2D, discoveries: Discovery[], agents: Map<string, Agent>, selectedDiscoveryId?: string | null) {
+/** Smallest font on a discovery card (content lines), world px at zoom 1. */
+export const DISC_CONTENT_FONT = 7
+
+/** Card magnification around its centre so card text stays legible when zoomed out (shared with hit detection). */
+export function discoveryCardScale(zoom: number): number {
+  return legibleWorldScale(DISC_CONTENT_FONT, zoom)
+}
+
+export function drawDiscoveries(ctx: CanvasRenderingContext2D, discoveries: Discovery[], agents: Map<string, Agent>, selectedDiscoveryId?: string | null, zoom = 1) {
+  const k = discoveryCardScale(zoom)
   for (const disc of discoveries) {
     if (disc.opacity < 0.05) continue
 
     ctx.save()
     ctx.globalAlpha = disc.opacity
+    if (k !== 1) {
+      ctx.translate(disc.x, disc.y)
+      ctx.scale(k, k)
+      ctx.translate(-disc.x, -disc.y)
+    }
 
     const lines = disc.content.split('\n')
     const { cardW, cardH } = getDiscoveryCardDimensions(disc.label, lines)
@@ -65,7 +79,7 @@ export function drawDiscoveries(ctx: CanvasRenderingContext2D, discoveries: Disc
     ctx.fillText(truncateText(ctx, disc.label, cardW - 10), cardX + 6, cardY + 3)
 
     ctx.fillStyle = COLORS.textMuted
-    ctx.font = FONT.mono(7)
+    ctx.font = FONT.mono(DISC_CONTENT_FONT)
     for (let i = 0; i < lines.length; i++) {
       ctx.fillText(truncateText(ctx, lines[i], cardW - 10), cardX + 6, cardY + 14 + i * 11)
     }
