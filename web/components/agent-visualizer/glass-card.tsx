@@ -12,9 +12,10 @@ interface GlassCardProps {
   innerRef?: React.Ref<HTMLDivElement>
   role?: string
   'aria-label'?: string
+  tabIndex?: number
 }
 
-export function GlassCard({ children, className = '', style, visible, innerRef, role, 'aria-label': ariaLabel }: GlassCardProps) {
+export function GlassCard({ children, className = '', style, visible, innerRef, role, 'aria-label': ariaLabel, tabIndex }: GlassCardProps) {
   const [mounted, setMounted] = useState(false)
   const [animating, setAnimating] = useState(false)
 
@@ -37,6 +38,7 @@ export function GlassCard({ children, className = '', style, visible, innerRef, 
       ref={innerRef}
       role={role}
       aria-label={ariaLabel}
+      tabIndex={tabIndex}
       className={`glass-card ${className}`}
       style={{
         ...style,

@@ -1,11 +1,12 @@
 'use client'
 
-import { useRef, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Z } from '@/lib/agent-types'
 import { COLORS } from '@/lib/colors'
 import { useClickOutside } from '@/hooks/use-click-outside'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useEscapeKey } from '@/hooks/use-escape-key'
+import { useDialogFocus } from '@/hooks/use-dialog-focus'
 import { clampPopupPosition } from '@/lib/clamp-popup-position'
 import { GlassCard } from './glass-card'
 
@@ -76,19 +77,22 @@ interface DetailPopupProps {
 }
 
 export function DetailPopup({ position, width, estimatedHeight, onClose, children }: DetailPopupProps) {
-  const ref = useRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLDivElement | null>(null)
+  const [el, setEl] = useState<HTMLDivElement | null>(null)
   const { left, top } = clampPopupPosition(position, width, estimatedHeight)
 
   useClickOutside(ref, onClose)
   useEscapeKey(onClose)
+  useDialogFocus(el)
 
   return (
     <div
-      ref={ref}
+      ref={(node) => { ref.current = node; setEl(node) }}
       role="dialog"
       aria-label="Details"
+      tabIndex={-1}
       {...stopPropagationHandlers}
-      style={{ position: 'absolute', left, top, width, zIndex: Z.detailCard }}
+      style={{ position: 'absolute', left, top, width, zIndex: Z.detailCard, outline: 'none' }}
     >
       <GlassCard visible={true}>
         {children}
@@ -157,7 +161,7 @@ export function SlidingPanel({
         <div
           aria-hidden="true"
           className="absolute inset-0"
-          style={{ zIndex: Z.sheetBackdrop, background: 'rgba(4, 6, 16, 0.55)', touchAction: 'none' }}
+          style={{ zIndex: Z.sheetBackdrop, background: 'rgba(8, 12, 24, 0.6)', touchAction: 'none' }}
           onClick={onDismiss}
         />
       )}

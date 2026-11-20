@@ -132,11 +132,11 @@
 }
 
 .glass-card {
-  background: rgba(10, 15, 30, 0.7);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: var(--af-glass-bg);
+  backdrop-filter: blur(var(--af-blur));
+  -webkit-backdrop-filter: blur(var(--af-blur));
   border: 1px solid rgba(100, 200, 255, 0.15);
-  border-radius: 8px;
+  border-radius: var(--af-radius-panel);
   padding: 12px;
   box-shadow:
     0 0 20px rgba(0, 0, 0, 0.3),
@@ -156,7 +156,7 @@
     rgba(100, 200, 255, 0.15),
     transparent
   );
-  border-radius: 8px 8px 0 0;
+  border-radius: var(--af-radius-panel) var(--af-radius-panel) 0 0;
   pointer-events: none;
 }
 
@@ -453,12 +453,12 @@ button:focus-visible,
     right: auto !important;
     /* Same left gutter as the other panels, never flush at x=0 */
     left: calc(var(--af-sal) + 8px) !important;
-    width: calc(40% - var(--af-sal) - 8px);
-    border-radius: 12px;
+    width: calc(55% - var(--af-sal) - 8px);
+    border-radius: var(--af-radius-sheet);
     /* Leave the view-control row (44px + gaps) and the control bar reachable below the card */
     bottom: calc(var(--af-above-bar) + 60px) !important;
-    max-height: calc(100vh - var(--af-sheet-top) - var(--af-above-bar) - 60px);
-    max-height: calc(100dvh - var(--af-sheet-top) - var(--af-above-bar) - 60px);
+    max-height: min(60vh, calc(100vh - var(--af-sheet-top) - var(--af-above-bar) - 60px));
+    max-height: min(60dvh, calc(100dvh - var(--af-sheet-top) - var(--af-above-bar) - 60px));
   }
   .af-chat-slot {
     left: 40% !important;
