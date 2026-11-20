@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useState } from 'react'
+import { memo, useEffect, useId, useState } from 'react'
 import { CARD, Z, type AgentState } from '@/lib/agent-types'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useFocusReturn } from '@/hooks/use-focus-return'
@@ -35,6 +35,55 @@ interface AgentDetailCardProps {
   runtime?: 'claude' | 'codex'
 }
 
+interface AgentMessagesSectionProps {
+  agentId: string
+  conversation: ConversationMessage[]
+  runtime?: 'claude' | 'codex'
+}
+
+/** Memoized so per-tick agent prop changes (timeAlive) never re-render the message list. */
+const AgentMessagesSection = memo(function AgentMessagesSection({ agentId, conversation, runtime }: AgentMessagesSectionProps) {
+  // Default expanded only when there are messages; the user's choice sticks per agent
+  const messageCount = conversation.length
+  const [choice, setChoice] = useState<{ id: string; open: boolean } | null>(null)
+  const messagesOpen = choice && choice.id === agentId ? choice.open : messageCount > 0
+  const messagesId = useId()
+  const { ref: logRef } = useAutoScroll(messageCount, messagesOpen)
+
+  return (
+    <div className="flex flex-col min-h-0 flex-shrink-0" style={{ flex: messagesOpen ? '1 1 auto' : undefined }}>
+      <button
+        type="button"
+        aria-expanded={messagesOpen}
+        aria-controls={messagesId}
+        onClick={() => setChoice({ id: agentId, open: !messagesOpen })}
+        className="af-hit flex items-center gap-1.5 py-1 text-left text-[length:var(--af-fs-meta)] font-mono tracking-wider"
+        style={{ color: COLORS.textPrimary, borderTop: `1px solid ${COLORS.holoBorder08}` }}
+      >
+        <span aria-hidden="true">{messagesOpen ? '▾' : '▸'}</span>
+        Messages ({messageCount})
+      </button>
+      <div
+        id={messagesId}
+        ref={logRef}
+        hidden={!messagesOpen}
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain space-y-1.5 mt-1 [overflow-wrap:anywhere]"
+        style={{ minHeight: messagesOpen ? 80 : undefined }}
+      >
+        {messageCount === 0 ? (
+          <p className="text-[length:var(--af-fs-body)] font-mono py-3 text-center" style={{ color: COLORS.textMuted }}>
+            No messages yet...
+          </p>
+        ) : (
+          conversation.map((msg) => (
+            <TranscriptMessage key={msg.id} message={msg} assistantLabel={runtime === 'codex' ? 'CODEX' : 'CLAUDE'} />
+          ))
+        )}
+      </div>
+    </div>
+  )
+})
+
 export function AgentDetailCard({
   agent,
   onClose,
@@ -54,13 +103,7 @@ export function AgentDetailCard({
   // useFocusReturn (above) already restores the opener on close
   useDialogFocus(cardEl, { enabled: autoFocus, restore: false })
 
-  // Mobile messages disclosure: default expanded only when there are messages; the user's choice sticks per agent
-  const messageCount = conversation?.length ?? 0
-  const [choice, setChoice] = useState<{ id: string; open: boolean } | null>(null)
-  const messagesOpen = choice && choice.id === agent.id ? choice.open : messageCount > 0
-  const messagesId = useId()
   const showMessages = isMobile && !!conversation
-  const { ref: logRef } = useAutoScroll(messageCount, showMessages && messagesOpen)
 
   // Track the viewport height so the card re-centers on resize / rotation
   const [viewportH, setViewportH] = useState(() => typeof window !== 'undefined' ? window.innerHeight : 600)
@@ -187,38 +230,7 @@ export function AgentDetailCard({
       )}
 
       {/* Phone: messages live in this same sheet instead of a second stacked one */}
-      {showMessages && (
-        <div className="flex flex-col min-h-0 flex-shrink-0" style={{ flex: messagesOpen ? '1 1 auto' : undefined }}>
-          <button
-            type="button"
-            aria-expanded={messagesOpen}
-            aria-controls={messagesId}
-            onClick={() => setChoice({ id: agent.id, open: !messagesOpen })}
-            className={`af-hit flex items-center gap-1.5 py-1 text-left text-[length:var(--af-fs-meta)] font-mono tracking-wider`}
-            style={{ color: COLORS.textPrimary, borderTop: `1px solid ${COLORS.holoBorder08}` }}
-          >
-            <span aria-hidden="true">{messagesOpen ? '\u25BE' : '\u25B8'}</span>
-            Messages ({messageCount})
-          </button>
-          <div
-            id={messagesId}
-            ref={logRef}
-            hidden={!messagesOpen}
-            className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain space-y-1.5 mt-1 [overflow-wrap:anywhere]"
-            style={{ minHeight: messagesOpen ? 80 : undefined }}
-          >
-            {messageCount === 0 ? (
-              <p className={`text-[length:var(--af-fs-body)] font-mono py-3 text-center`} style={{ color: COLORS.textMuted }}>
-                No messages yet...
-              </p>
-            ) : (
-              conversation!.map((msg) => (
-                <TranscriptMessage key={msg.id} message={msg} assistantLabel={runtime === 'codex' ? 'CODEX' : 'CLAUDE'} />
-              ))
-            )}
-          </div>
-        </div>
-      )}
+      {showMessages && <AgentMessagesSection agentId={agent.id} conversation={conversation!} runtime={runtime} />}
     </GlassCard>
   )
 }
