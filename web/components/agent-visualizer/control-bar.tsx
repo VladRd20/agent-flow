@@ -164,12 +164,12 @@ function LiveControlBar({
           <span
             className="af-live-pulse w-2 h-2 rounded-full"
             style={{
-              background: COLORS.liveDot,
+              background: COLORS.liveBadgeDot,
               // Base look is the bright phase; the keyframes dim it (and the reduced-motion rule stops them)
-              ['--af-live-dot' as string]: COLORS.liveDot,
+              ['--af-live-dot' as string]: COLORS.liveBadgeDot,
             }}
           />
-          <span className="text-[10px] font-mono font-semibold tracking-wider" style={{ color: COLORS.liveText }}>
+          <span className="text-[length:var(--af-fs-meta)] font-mono font-semibold tracking-wider" style={{ color: COLORS.liveBadgeText }}>
             LIVE
           </span>
         </div>

@@ -73,6 +73,9 @@ export const COLORS = {
   // Live indicator
   liveDot: '#ff4444',
   liveText: '#ff6666',
+  // ui-pass: chrome
+  liveBadgeDot: '#66ffaa',
+  liveBadgeText: '#4fd99a',
   liveResumeBg: 'rgba(255, 68, 68, 0.15)',
   liveResumeBorder: 'rgba(255, 68, 68, 0.35)',
 
@@ -220,6 +223,11 @@ export const COLORS = {
 
   panelLabel: '#4990b7',
   panelLabelDim: '#4282a6',
+  // ui-pass: panels (solid, >=4.5:1 on rgb(8,12,24); replace text-colour alpha suffixes)
+  panelReadsText: '#4a92ba', // holoBase blended 70% toward panel bg (5.68:1)
+  panelEditsText: '#b58737', // tool amber blended 70% toward panel bg (6.03:1)
+  toolResultOk: '#409e70', // complete green blended 60% toward panel bg (5.89:1)
+  toolArgsText: '#6994a3', // textPrimary blended 60% toward panel bg (5.92:1)
   scrollBtnText: '#66ccff',
   scrollbarThumb: 'rgba(100,200,255,0.15)',
 

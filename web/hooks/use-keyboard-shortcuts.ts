@@ -2,6 +2,26 @@ import { useEffect, useRef } from "react"
 import { shouldIgnoreShortcut } from "@/lib/keyboard-guard"
 import { escapeStack } from "@/lib/escape-layers"
 
+/** Event the shortcuts sheet listens for (the `?` key and the top-bar button both fire it). */
+export const OPEN_SHORTCUTS_EVENT = 'af-open-shortcuts'
+
+/** Single source of truth for the bindings listed in the shortcuts sheet. */
+export const SHORTCUTS: ReadonlyArray<{ keys: readonly string[]; label: string }> = [
+  { keys: ['Space'], label: 'Play / pause' },
+  { keys: ['1', '2', '3', '4'], label: 'Speed 0.5x / 1x / 2x / 4x' },
+  { keys: ['f'], label: 'Files panel' },
+  { keys: ['c'], label: 'Chat panel' },
+  { keys: ['t'], label: 'Timeline' },
+  { keys: ['$'], label: 'Cost breakdown' },
+  { keys: ['g'], label: 'Hex grid' },
+  { keys: ['s'], label: 'Stats' },
+  { keys: ['m'], label: 'Mute / unmute' },
+  { keys: ['F'], label: 'Zoom to fit' },
+  { keys: ['Delete', 'Backspace'], label: 'Deselect agent' },
+  { keys: ['Esc'], label: 'Close / clear selection' },
+  { keys: ['?'], label: 'This list' },
+]
+
 export function useKeyboardShortcuts(actions: {
   togglePlayPause: () => void
   toggleFilePanel: () => void
@@ -36,6 +56,9 @@ export function useKeyboardShortcuts(actions: {
         case ' ':
           e.preventDefault()
           a.togglePlayPause()
+          break
+        case '?':
+          window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT))
           break
         case 'f':
           a.toggleFilePanel()

@@ -490,9 +490,11 @@ export function AgentVisualizer() {
         <div {...stopPropagationHandlers}>
           <AgentDetailCard
             agent={selectedAgent}
-            {...{ autoFocus: cardAutoFocus } /* plain `autoFocus={cardAutoFocus}` once AgentDetailCard declares the prop (ui-pass/b) */}
+            autoFocus={cardAutoFocus}
             onClose={selection.clearAgent}
             onOpenSession={isAllView && selectedAgent.sessionId ? () => handleOpenAgentSession(selectedAgent.id) : undefined}
+            conversation={isMobile ? selectedConversation : undefined}
+            runtime={selectedAgent.runtime ?? sessionRuntime}
           />
         </div>
       )}
@@ -520,14 +522,17 @@ export function AgentVisualizer() {
       )}
 
       {/* Chat panel (bottom-right, shown when agent selected) */}
-      <AgentChatPanel
-        visible={!!selectedAgent}
-        agentName={selectedAgent?.name ?? ''}
-        agentState={selectedAgent?.state ?? 'idle'}
-        conversation={selectedConversation}
-        runtime={selectedAgent?.runtime ?? sessionRuntime}
-        onClose={selection.clearAgent}
-      />
+      {/* Phones show the conversation inside the agent sheet (one combined sheet) */}
+      {!isMobile && (
+        <AgentChatPanel
+          visible={!!selectedAgent}
+          agentName={selectedAgent?.name ?? ''}
+          agentState={selectedAgent?.state ?? 'idle'}
+          conversation={selectedConversation}
+          runtime={selectedAgent?.runtime ?? sessionRuntime}
+          onClose={selection.clearAgent}
+        />
+      )}
 
       {/* Context menu */}
       {selection.contextMenu && (

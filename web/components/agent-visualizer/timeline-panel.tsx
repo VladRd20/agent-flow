@@ -268,7 +268,7 @@ function TimelinePanelImpl({ visible, timelineEntries, clock, onClose }: Timelin
     >
       <div className={`glass-card relative ${isMobile ? 'af-sheet' : ''}`} style={isMobile ? { borderRadius: '12px 12px 0 0' } : undefined}>
         <PanelHeader onClose={onClose}>
-          <span className="text-[10px] font-mono tracking-wider" style={{ color: COLORS.textPrimary }}>
+          <span className="text-[length:var(--af-fs-title)] font-mono tracking-wider" style={{ color: COLORS.textPrimary }}>
             EXECUTION TIMELINE
           </span>
         </PanelHeader>
@@ -285,7 +285,7 @@ function TimelinePanelImpl({ visible, timelineEntries, clock, onClose }: Timelin
             {LEGEND_ITEMS.map(item => (
               <div key={item.label} className="flex items-center gap-1 whitespace-nowrap">
                 <div className="w-2 h-2 rounded-sm" style={{ background: item.color + '70' }} />
-                <span className="text-[9px] font-mono" style={{ color: COLORS.textMuted }}>{item.label}</span>
+                <span className="text-[length:var(--af-fs-meta)] font-mono" style={{ color: COLORS.textMuted }}>{item.label}</span>
               </div>
             ))}
           </div>

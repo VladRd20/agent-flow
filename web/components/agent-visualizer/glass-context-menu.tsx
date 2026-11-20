@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Z, TIMING, CARD } from '@/lib/agent-types'
 import { COLORS } from '@/lib/colors'
 import { GlassCard } from './glass-card'
@@ -8,6 +8,9 @@ import { useClickOutside } from '@/hooks/use-click-outside'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useEscapeKey } from '@/hooks/use-escape-key'
 import { stopPropagationHandlers } from './shared-ui'
+import { useMenuNav } from '@/hooks/use-menu-nav'
+import { getBottomInset } from '@/lib/layout-insets'
+import { shouldFlipUp } from '@/lib/menu-keys'
 
 /** Approximate width used only to keep the menu on-screen on narrow viewports (below) */
 const ESTIMATED_MENU_WIDTH = 180
@@ -29,6 +32,16 @@ export function GlassContextMenu({ position, items, onClose }: ContextMenuProps)
 
   useClickOutside(ref, onClose, TIMING.contextMenuDelayMs)
   useEscapeKey(onClose)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const nav = useMenuNav(menuRef, true, onClose)
+
+  // If the menu would run into the bottom control bar / viewport bottom, open it upward instead.
+  const [flipTop, setFlipTop] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const h = ref.current?.getBoundingClientRect().height ?? 0
+    const limit = window.innerHeight - getBottomInset() - CARD.margin
+    setFlipTop(shouldFlipUp(position.y, h, limit) ? Math.max(0, position.y - h) : null)
+  }, [position.x, position.y])
 
   // On mobile, clamp so a long-press/right-click near a screen edge doesn't
   // render the menu partially or fully off-screen. Desktop keeps the exact
@@ -47,7 +60,7 @@ export function GlassContextMenu({ position, items, onClose }: ContextMenuProps)
       style={{
         position: 'fixed',
         left,
-        top,
+        top: flipTop ?? top,
         zIndex: Z.contextMenu,
       }}
     >
@@ -55,7 +68,7 @@ export function GlassContextMenu({ position, items, onClose }: ContextMenuProps)
         visible={true}
         style={{ minWidth: 160 }}
       >
-        <div className="py-1" role="menu" aria-label="Context menu">
+        <div ref={menuRef} className="py-1" role="menu" aria-label="Context menu" {...nav}>
           {items.map((item, i) =>
             item.separator ? (
               <div key={i} role="separator" className="my-1 h-px" style={{ background: COLORS.holoBg10 }} />
@@ -68,8 +81,8 @@ export function GlassContextMenu({ position, items, onClose }: ContextMenuProps)
                   item.onClick()
                   onClose()
                 }}
-                className="af-hit w-full px-3 py-1.5 text-left text-[11px] font-mono transition-colors hover:bg-white/5"
-                style={{ color: item.danger ? COLORS.error : COLORS.textPrimary }}
+                className="af-hit af-min24 af-row44 w-full px-3 py-1.5 text-left text-[length:var(--af-fs-body)] font-mono transition-colors hover:bg-white/5"
+                style={{ color: item.danger ? COLORS.error : COLORS.textPrimary, justifyContent: 'flex-start' }}
               >
                 {item.label}
               </button>

@@ -84,10 +84,10 @@ function SessionTranscriptPanelImpl({
       <div
         className={`h-full flex flex-col af-selectable ${isMobile ? 'af-sheet' : ''}`}
         style={{
-          background: COLORS.panelBg,
-          backdropFilter: isMobile ? 'blur(10px)' : 'blur(24px)',
-          WebkitBackdropFilter: isMobile ? 'blur(10px)' : 'blur(24px)',
-          borderRadius: isMobile ? '12px 12px 0 0' : undefined,
+          background: 'var(--af-panel-bg)',
+          backdropFilter: isMobile ? 'blur(10px)' : 'blur(var(--af-blur))',
+          WebkitBackdropFilter: isMobile ? 'blur(10px)' : 'blur(var(--af-blur))',
+          borderRadius: isMobile ? 'var(--af-radius-sheet) var(--af-radius-sheet) 0 0' : undefined,
           borderLeft: `1px solid ${COLORS.holoBorder10}`,
         }}
       >
@@ -97,10 +97,10 @@ function SessionTranscriptPanelImpl({
           style={{ borderBottom: `1px solid ${COLORS.holoBorder08}` }}
         >
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-mono tracking-widest font-semibold" style={{ color: COLORS.panelLabel }}>
+            <span className="text-[length:var(--af-fs-title)] font-mono tracking-widest font-semibold" style={{ color: COLORS.panelLabel }}>
               TRANSCRIPT
             </span>
-            <span className="text-[9px] font-mono" style={{ color: COLORS.panelLabelDim }}>
+            <span className="text-[length:var(--af-fs-meta)] font-mono" style={{ color: COLORS.panelLabelDim }}>
               {searchQuery ? `${filteredConversation.length}/${conversation.length}` : conversation.length} messages
             </span>
           </div>
@@ -110,7 +110,7 @@ function SessionTranscriptPanelImpl({
               aria-label="Filter messages"
               aria-pressed={showSearch}
               onClick={() => { setShowSearch(s => !s); if (showSearch) setSearchQuery('') }}
-              className="af-hit text-[9px] font-mono px-1.5 py-0.5 rounded transition-all"
+              className="af-hit text-[length:var(--af-fs-meta)] font-mono px-1.5 py-0.5 rounded transition-all"
               style={{
                 background: showSearch ? COLORS.toggleActive : 'transparent',
                 color: showSearch ? COLORS.assistantText : COLORS.textMuted,
@@ -139,7 +139,7 @@ function SessionTranscriptPanelImpl({
                 e.stopPropagation()
               }}
               placeholder="Filter messages..."
-              className="w-full px-2 py-1 rounded text-[10px] font-mono outline-none"
+              className="w-full px-2 py-1 rounded text-[length:var(--af-fs-meta)] font-mono outline-none"
               style={{
                 background: COLORS.holoBg05,
                 border: `1px solid ${COLORS.holoBorder12}`,
@@ -158,7 +158,7 @@ function SessionTranscriptPanelImpl({
         >
           {filteredConversation.length === 0 ? (
             <div className="flex items-center justify-center h-32">
-              <p className="text-[10px] font-mono" style={{ color: COLORS.textMuted }}>
+              <p className="text-[length:var(--af-fs-body)] font-mono" style={{ color: COLORS.textMuted }}>
                 {searchQuery ? 'No matching messages' : 'Waiting for session activity...'}
               </p>
             </div>
@@ -185,7 +185,7 @@ function SessionTranscriptPanelImpl({
             <button
               type="button"
               onClick={scrollToBottom}
-              className="af-hit text-[9px] font-mono px-3 py-1 rounded-full transition-all"
+              className="af-hit text-[length:var(--af-fs-meta)] font-mono px-3 py-1 rounded-full transition-all"
               style={{
                 background: COLORS.holoBg10,
                 border: `1px solid ${COLORS.glassBorder}`,
