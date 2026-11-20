@@ -255,6 +255,18 @@
   outline: 2px solid rgba(102, 204, 255, 0.9);
   outline-offset: -3px;
 }
+/* Landscape phone / short window: view controls become a column at the right edge, above the
+   control bar (a row there sat on top of nodes and labels). Very short screens wrap it inward. */
+@media (max-height: 500px) {
+  .af-view-controls {
+    left: auto !important;
+    right: var(--af-edge-right);
+    flex-wrap: wrap-reverse;
+    align-content: flex-start;
+    max-height: calc(100vh - var(--af-feed-top) - var(--af-above-bar) - 16px);
+    max-height: calc(100dvh - var(--af-feed-top) - var(--af-above-bar) - 16px);
+  }
+}
 
 /* Never let the page itself scroll or rubber-band; the app is a fixed canvas. */
 html, body {
