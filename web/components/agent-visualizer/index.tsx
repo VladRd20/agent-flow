@@ -479,6 +479,8 @@ export function AgentVisualizer() {
             agent={selectedAgent}
             onClose={selection.clearAgent}
             onOpenSession={isAllView && selectedAgent.sessionId ? () => handleOpenAgentSession(selectedAgent.id) : undefined}
+            conversation={isMobile ? selectedConversation : undefined}
+            runtime={selectedAgent.runtime ?? sessionRuntime}
           />
         </div>
       )}
@@ -506,14 +508,17 @@ export function AgentVisualizer() {
       )}
 
       {/* Chat panel (bottom-right, shown when agent selected) */}
-      <AgentChatPanel
-        visible={!!selectedAgent}
-        agentName={selectedAgent?.name ?? ''}
-        agentState={selectedAgent?.state ?? 'idle'}
-        conversation={selectedConversation}
-        runtime={selectedAgent?.runtime ?? sessionRuntime}
-        onClose={selection.clearAgent}
-      />
+      {/* Phones show the conversation inside the agent sheet (one combined sheet) */}
+      {!isMobile && (
+        <AgentChatPanel
+          visible={!!selectedAgent}
+          agentName={selectedAgent?.name ?? ''}
+          agentState={selectedAgent?.state ?? 'idle'}
+          conversation={selectedConversation}
+          runtime={selectedAgent?.runtime ?? sessionRuntime}
+          onClose={selection.clearAgent}
+        />
+      )}
 
       {/* Context menu */}
       {selection.contextMenu && (

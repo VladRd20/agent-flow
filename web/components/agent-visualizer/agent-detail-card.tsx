@@ -1,13 +1,17 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { CARD, Z, type AgentState } from '@/lib/agent-types'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useFocusReturn } from '@/hooks/use-focus-return'
+import { useDialogFocus } from '@/hooks/use-dialog-focus'
+import { useAutoScroll } from '@/hooks/use-auto-scroll'
+import type { ConversationMessage } from '@/hooks/simulation/types'
 import { COLORS, getStateColor } from '@/lib/colors'
-import { formatTokens, formatModelName } from '@/lib/utils'
+import { formatTokens, formatModelName, formatDuration } from '@/lib/utils'
 import { GlassCard } from './glass-card'
 import { PanelHeader, ProgressBar } from './shared-ui'
+import { TranscriptMessage } from './transcript-message'
 
 interface AgentDetailCardProps {
   agent: {
@@ -24,12 +28,20 @@ interface AgentDetailCardProps {
   onClose: () => void
   /** All view only: switch to this node's own session tab */
   onOpenSession?: () => void
+  /** Move focus into the card when it opens (default true). Pass false for keyboard (arrow-key) selection so focus stays on the canvas. */
+  autoFocus?: boolean
+  /** Phone only: this agent's conversation, shown as a collapsible "Messages (N)" section of the one combined sheet */
+  conversation?: ConversationMessage[]
+  runtime?: 'claude' | 'codex'
 }
 
 export function AgentDetailCard({
   agent,
   onClose,
   onOpenSession,
+  autoFocus = true,
+  conversation,
+  runtime,
 }: AgentDetailCardProps) {
   const contextPercent = Math.round((agent.tokensUsed / agent.tokensMax) * 100)
   const stateColor = getStateColor(agent.state)
@@ -39,6 +51,16 @@ export function AgentDetailCard({
   // State (not a ref object): GlassCard mounts its element a tick after this component,
   // so the effect below must re-run once the element exists or --af-detail-h stays 0.
   const [cardEl, setCardEl] = useState<HTMLDivElement | null>(null)
+  // useFocusReturn (above) already restores the opener on close
+  useDialogFocus(cardEl, { enabled: autoFocus, restore: false })
+
+  // Mobile messages disclosure: default expanded only when there are messages; the user's choice sticks per agent
+  const messageCount = conversation?.length ?? 0
+  const [choice, setChoice] = useState<{ id: string; open: boolean } | null>(null)
+  const messagesOpen = choice && choice.id === agent.id ? choice.open : messageCount > 0
+  const messagesId = useId()
+  const showMessages = isMobile && !!conversation
+  const { ref: logRef } = useAutoScroll(messageCount, showMessages && messagesOpen)
 
   // Track the viewport height so the card re-centers on resize / rotation
   const [viewportH, setViewportH] = useState(() => typeof window !== 'undefined' ? window.innerHeight : 600)
@@ -85,9 +107,11 @@ export function AgentDetailCard({
         right: 0,
         bottom: 0,
         zIndex: Z.sheet,
+        display: 'flex',
+        flexDirection: 'column',
         overflowY: 'auto',
         overscrollBehavior: 'contain',
-        borderRadius: '12px 12px 0 0',
+        borderRadius: 'var(--af-radius-sheet) var(--af-radius-sheet) 0 0',
       }
     : { position: 'absolute', left, top, width: CARD.detail.width, zIndex: Z.detailCard }
 
@@ -97,8 +121,9 @@ export function AgentDetailCard({
       innerRef={setCardEl}
       role="dialog"
       aria-label={`${agent.name} details`}
+      tabIndex={-1}
       className={`agent-detail-card${isMobile ? ' af-sheet af-mh-detail' : ''}`}
-      style={style}
+      style={{ ...style, outline: 'none' }}
     >
       <PanelHeader onClose={onClose} className="mb-3">
         <div
@@ -110,7 +135,7 @@ export function AgentDetailCard({
             {agent.name}
           </span>
           {agent.model && (
-            <span className="text-[9px] font-mono" style={{ color: COLORS.textDim }}>
+            <span className="text-[length:var(--af-fs-meta)] font-mono" style={{ color: COLORS.textDim }}>
               {formatModelName(agent.model)}
             </span>
           )}
@@ -120,8 +145,8 @@ export function AgentDetailCard({
       {/* Context bar */}
       <div className="mb-3">
         <div className="flex justify-between mb-1">
-          <span className="text-[10px]" style={{ color: COLORS.textMuted }}>Context</span>
-          <span className="text-[10px] font-mono" style={{ color: COLORS.textDim }}>
+          <span className="text-[length:var(--af-fs-meta)] font-mono" style={{ color: COLORS.textMuted }}>Context</span>
+          <span className="text-[length:var(--af-fs-meta)] font-mono" style={{ color: COLORS.textDim }}>
             {formatTokens(agent.tokensUsed)} / {formatTokens(agent.tokensMax)} ({contextPercent}%)
           </span>
         </div>
@@ -129,9 +154,9 @@ export function AgentDetailCard({
       </div>
 
       {/* Stats row */}
-      <div className="flex flex-wrap gap-x-3 gap-y-1 mb-3 text-[10px] font-mono" style={{ color: COLORS.textDim }}>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 mb-3 text-[length:var(--af-fs-meta)] font-mono" style={{ color: COLORS.textDim }}>
         <span>{agent.toolCalls} tools</span>
-        <span>{agent.timeAlive.toFixed(1)}s alive</span>
+        <span>{formatDuration(agent.timeAlive)} alive</span>
         <span className="capitalize" style={{ color: stateColor }}>{agent.state}</span>
       </div>
 
@@ -139,7 +164,7 @@ export function AgentDetailCard({
         <button
           type="button"
           onClick={onOpenSession}
-          className="af-hit mb-3 px-2 py-1 rounded text-[10px] font-mono"
+          className="af-hit mb-3 px-2 py-1 rounded text-[length:var(--af-fs-meta)] font-mono"
           style={{ background: COLORS.tabInactiveBg, border: `1px solid ${COLORS.tabSelectedBorder}`, color: COLORS.holoBright }}
         >
           Open session
@@ -149,7 +174,7 @@ export function AgentDetailCard({
       {/* Current tool */}
       {agent.currentTool && (
         <div
-          className="mb-3 px-2 py-1.5 rounded text-[10px] font-mono flex items-center gap-2"
+          className="mb-3 px-2 py-1.5 rounded text-[length:var(--af-fs-meta)] font-mono flex items-center gap-2"
           style={{
             background: COLORS.toolIndicatorBg,
             border: `1px solid ${COLORS.toolIndicatorBorder}`,
@@ -161,6 +186,39 @@ export function AgentDetailCard({
         </div>
       )}
 
+      {/* Phone: messages live in this same sheet instead of a second stacked one */}
+      {showMessages && (
+        <div className="flex flex-col min-h-0 flex-shrink-0" style={{ flex: messagesOpen ? '1 1 auto' : undefined }}>
+          <button
+            type="button"
+            aria-expanded={messagesOpen}
+            aria-controls={messagesId}
+            onClick={() => setChoice({ id: agent.id, open: !messagesOpen })}
+            className={`af-hit flex items-center gap-1.5 py-1 text-left text-[length:var(--af-fs-meta)] font-mono tracking-wider`}
+            style={{ color: COLORS.textPrimary, borderTop: `1px solid ${COLORS.holoBorder08}` }}
+          >
+            <span aria-hidden="true">{messagesOpen ? '\u25BE' : '\u25B8'}</span>
+            Messages ({messageCount})
+          </button>
+          <div
+            id={messagesId}
+            ref={logRef}
+            hidden={!messagesOpen}
+            className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain space-y-1.5 mt-1 [overflow-wrap:anywhere]"
+            style={{ minHeight: messagesOpen ? 80 : undefined }}
+          >
+            {messageCount === 0 ? (
+              <p className={`text-[length:var(--af-fs-body)] font-mono py-3 text-center`} style={{ color: COLORS.textMuted }}>
+                No messages yet...
+              </p>
+            ) : (
+              conversation!.map((msg) => (
+                <TranscriptMessage key={msg.id} message={msg} assistantLabel={runtime === 'codex' ? 'CODEX' : 'CLAUDE'} />
+              ))
+            )}
+          </div>
+        </div>
+      )}
     </GlassCard>
   )
 }

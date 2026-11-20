@@ -9,6 +9,7 @@ import { useEscapeKey } from '@/hooks/use-escape-key'
 import { useVirtualList } from '@/hooks/use-virtual-list'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useTopChromeInset } from '@/hooks/use-top-chrome-inset'
+import { dimToward } from '@/lib/dim-color'
 
 interface MessageFeedPanelProps {
   conversations: Map<string, ConversationMessage[]>
@@ -206,6 +207,7 @@ function MessageFeedPanelImpl({
     const agent = agents.get(latestMessage.agentId)
     const agentName = agent?.name ?? latestMessage.agentId
     const role = ROLE_COLORS[latestMessage.type] ?? ROLE_COLORS.assistant
+    const roleDim = dimToward(role.text, 0.8)
     const preview = latestMessage.content.replace(/\n/g, ' ').slice(0, PREVIEW_MAX)
 
     const collapsedTag = sessionTagFor(agent, sessionLabels)
@@ -236,22 +238,22 @@ function MessageFeedPanelImpl({
             <span className="text-xs font-mono truncate min-w-0 whitespace-nowrap">
               <span className="font-semibold" style={{ color: COLORS.textPrimary }}>{agentName}</span>
               {collapsedTag && <span style={{ color: COLORS.textDim }}> · {collapsedTag}</span>}
-              <span style={{ color: role.text + 'cc' }}> · {stateText}</span>
+              <span style={{ color: roleDim }}> · {stateText}</span>
             </span>
           ) : (
             <>
-              <span className="text-[9px] font-mono font-semibold shrink-0" style={{ color: COLORS.textPrimary }}>
+              <span className="text-[length:var(--af-fs-body)] font-mono font-semibold shrink-0" style={{ color: COLORS.textPrimary }}>
                 {agentName.length > COLLAPSED_AGENT_NAME_MAX ? agentName.slice(0, COLLAPSED_AGENT_NAME_MAX) + '..' : agentName}
               </span>
               {collapsedTag && (
-                <span className="text-[8px] font-mono shrink-0" style={{ color: COLORS.textDim, opacity: 0.8 }}>· {collapsedTag}</span>
+                <span className="text-[length:var(--af-fs-meta)] font-mono shrink-0" style={{ color: COLORS.textDim }}>· {collapsedTag}</span>
               )}
-              <span className="text-[9px] font-mono truncate" style={{ color: role.text + 'cc' }}>
+              <span className="text-[length:var(--af-fs-body)] font-mono truncate min-w-0" style={{ color: roleDim }}>
                 {preview}{latestMessage.content.length > PREVIEW_MAX ? '...' : ''}
               </span>
             </>
           )}
-          <span className="text-[9px] shrink-0" style={{ color: COLORS.textMuted }} aria-hidden="true">▾</span>
+          <span className="text-[length:var(--af-fs-meta)] shrink-0" style={{ color: COLORS.textMuted }} aria-hidden="true">▾</span>
         </div>
       </button>
     )
@@ -282,7 +284,7 @@ function MessageFeedPanelImpl({
       >
         {/* Header */}
         <div className="flex items-center justify-between px-3 pt-2 pb-1">
-          <span className="text-[10px] font-mono font-semibold tracking-wider" style={{ color: COLORS.textPrimary }}>
+          <span className="text-[length:var(--af-fs-title)] font-mono font-semibold tracking-wider" style={{ color: COLORS.textPrimary }}>
             MESSAGES
           </span>
           <button
@@ -290,7 +292,7 @@ function MessageFeedPanelImpl({
             aria-expanded={true}
             aria-label="Collapse messages"
             onClick={() => setExpanded(false)}
-            className="af-hit text-[9px] px-2 py-1 transition-colors"
+            className="af-hit text-[length:var(--af-fs-meta)] px-2 py-1 transition-colors"
             style={{ color: COLORS.textMuted }}
           >
             ▴
@@ -299,7 +301,7 @@ function MessageFeedPanelImpl({
 
         {/* Agent Tabs (hidden when only 1 agent) */}
         {agentsWithMessages.length > 1 && (
-        <div role="tablist" aria-label="Agents" className="flex gap-0.5 px-2 pb-1.5 overflow-x-auto overscroll-x-contain" style={{ scrollbarWidth: 'none' }}>
+        <div role="group" aria-label="Filter by agent" className="flex gap-0.5 px-2 pb-1.5 overflow-x-auto overscroll-x-contain" style={{ scrollbarWidth: 'none' }}>
           <TabButton
             label="All"
             active={activeTab === 'all'}
@@ -333,7 +335,7 @@ function MessageFeedPanelImpl({
         >
           {messages.length === 0 ? (
             <div className="flex items-center justify-center py-6">
-              <span className="text-[9px] font-mono" style={{ color: COLORS.textMuted }}>
+              <span className="text-[length:var(--af-fs-body)] font-mono" style={{ color: COLORS.textMuted }}>
                 No messages yet
               </span>
             </div>
@@ -378,10 +380,9 @@ function TabButton({ label, active, onClick, color, hasUnread }: {
   return (
     <button
       type="button"
-      role="tab"
-      aria-selected={active}
+      aria-pressed={active}
       onClick={onClick}
-      className="af-hit px-2 py-0.5 rounded text-[9px] font-mono transition-all shrink-0 relative"
+      className="af-hit px-2 py-0.5 rounded text-[length:var(--af-fs-meta)] font-mono transition-all shrink-0 relative"
       style={{
         background: active ? color + '20' : 'transparent',
         color: active ? color : COLORS.textMuted,
@@ -427,16 +428,16 @@ function MessageRow({ message, agentName, sessionTag, showAgent, isSelected, onC
     >
       {/* Header row */}
       <div className="flex items-center gap-1.5 mb-0.5">
-        <span className="text-[9px] font-mono font-semibold" style={{ color: role.text + '90' }}>
+        <span className="text-[length:var(--af-fs-meta)] font-mono font-semibold" style={{ color: dimToward(role.text, 0.6) }}>
           {roleLabel}
         </span>
         {showAgent && (
-          <span className="text-[9px] font-mono" style={{ color: COLORS.textMuted }}>
+          <span className="text-[length:var(--af-fs-meta)] font-mono" style={{ color: COLORS.textMuted }}>
             {agentName}
           </span>
         )}
         {sessionTag && (
-          <span className="text-[8px] font-mono truncate" style={{ color: COLORS.textDim, opacity: 0.8 }} title={`Session: ${sessionTag}`}>
+          <span className="text-[length:var(--af-fs-meta)] font-mono truncate min-w-0" style={{ color: COLORS.textDim }} title={`Session: ${sessionTag}`}>
             · {sessionTag}
           </span>
         )}
@@ -444,7 +445,7 @@ function MessageRow({ message, agentName, sessionTag, showAgent, isSelected, onC
 
       {/* Content */}
       <div
-        className="text-[9px] font-mono leading-relaxed whitespace-pre-wrap break-words"
+        className="text-[length:var(--af-fs-body)] font-mono leading-relaxed whitespace-pre-wrap break-words"
         style={{ color: role.text }}
       >
         {displayText}
@@ -453,7 +454,7 @@ function MessageRow({ message, agentName, sessionTag, showAgent, isSelected, onC
       {/* Expand/collapse for long messages */}
       {isLong && (
         <button
-          className="text-[9px] font-mono mt-0.5 transition-colors"
+          className="text-[length:var(--af-fs-meta)] font-mono mt-0.5 transition-colors"
           style={{ color: COLORS.textMuted }}
           onClick={(e) => { e.stopPropagation(); setExpanded(prev => !prev) }}
         >
