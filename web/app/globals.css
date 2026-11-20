@@ -248,6 +248,14 @@
   --af-blur: 20px;
 }
 
+/* ui-pass: canvas */
+/* The focusable graph fills the viewport: draw its keyboard ring inside the edge, and never on pointer focus. */
+.af-canvas-focus:focus { outline: none; }
+.af-canvas-focus:focus-visible {
+  outline: 2px solid rgba(102, 204, 255, 0.9);
+  outline-offset: -3px;
+}
+
 /* Never let the page itself scroll or rubber-band; the app is a fixed canvas. */
 html, body {
   overscroll-behavior: none;

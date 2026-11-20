@@ -32,6 +32,7 @@ import { frameDriver, wakeFrames, cappedDpr, PERF_STATS_ENABLED, type FrameMode 
 import { prefersReducedMotion, subscribeReducedMotion } from '@/lib/reduced-motion'
 import { nextRunningAgentId, ZOOM_STEP, type ViewCommand } from '@/lib/view-commands'
 import { DIM_EASE_RATE, NODE_SIZE_EASE_RATE, REDUCED_MOTION_EASE_MULTIPLIER } from '@/lib/canvas-constants'
+import { navigableAgentIds, stepAgentId, canvasKeyAction, describeState, worldToClient } from '@/lib/canvas-keyboard-nav'
 
 interface CanvasProps {
   /** Ref to simulation state — read every frame without React re-renders */
@@ -43,6 +44,8 @@ interface CanvasProps {
   zoomToFitTrigger?: number
   pauseAutoFit?: boolean
   onAgentClick: (agentId: string | null) => void
+  /** Arrow-key selection on the focused canvas (the detail card should not steal focus). Falls back to onAgentClick. */
+  onAgentKeySelect?: (agentId: string) => void
   /** Double-click on a node (All view: open that node's session) */
   onAgentOpen?: (agentId: string) => void
   onAgentHover: (agentId: string | null) => void
@@ -64,7 +67,7 @@ interface CanvasProps {
 export function AgentCanvas({
   simulationRef,
   selectedAgentId, hoveredAgentId, showStats, showHexGrid, zoomToFitTrigger, pauseAutoFit,
-  onAgentClick, onAgentOpen, onAgentHover, onAgentDrag, onContextMenu, onToolCallClick, selectedToolCallId, onDiscoveryClick, selectedDiscoveryId, showCostOverlay, showFinished, ariaLabel, viewCommand,
+  onAgentClick, onAgentKeySelect, onAgentOpen, onAgentHover, onAgentDrag, onContextMenu, onToolCallClick, selectedToolCallId, onDiscoveryClick, selectedDiscoveryId, showCostOverlay, showFinished, ariaLabel, viewCommand,
 }: CanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mainCanvasRef = useRef<HTMLCanvasElement>(null)
@@ -202,6 +205,69 @@ export function AgentCanvas({
     }
     wakeFrames()
   }, [viewCommand, zoomBy, focusAgent])
+
+  // ─── Keyboard access ────────────────────────────────────────────────────
+  // Arrow keys walk the agents (map order) selecting + panning to each; Enter opens/focuses the
+  // detail card; Shift+F10 / ContextMenu opens the agent menu at the node. Escape stays global.
+  const [announcement, setAnnouncement] = useState('')
+  const lastMenuKeyRef = useRef(0)
+  const announce = useCallback((id: string) => {
+    const a = drawPropsRef.current.liveAgents.get(id)
+    if (a) setAnnouncement(`Selected ${a.name}, ${describeState(a.state)}`)
+  }, [])
+  const openMenuForSelection = useCallback(() => {
+    const p = drawPropsRef.current
+    const canvas = mainCanvasRef.current
+    if (!canvas) return
+    const rect = canvas.getBoundingClientRect()
+    const agent = p.selectedAgentId ? p.agents.get(p.selectedAgentId) : undefined
+    const pos = agent
+      ? worldToClient(agent, transformRef.current, rect)
+      : { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    lastMenuKeyRef.current = performance.now()
+    const synthetic = { clientX: pos.x, clientY: pos.y, preventDefault() {}, stopPropagation() {} } as unknown as React.MouseEvent
+    p.onContextMenu(synthetic, agent ? 'agent' : 'canvas', agent?.id)
+  }, [transformRef])
+  // A selection change re-engages auto-fit (camera effect), so pan on the next frame, after it ran
+  const panAfterSelect = useCallback((id: string) => {
+    requestAnimationFrame(() => { focusAgent(id); wakeFrames() })
+  }, [focusAgent])
+  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return
+    const action = canvasKeyAction(e)
+    if (!action) return
+    const p = drawPropsRef.current
+    e.preventDefault()
+    if (action === 'menu') { openMenuForSelection(); return }
+    if (action === 'open') {
+      const id = p.selectedAgentId ?? stepAgentId(navigableAgentIds(p.liveAgents), null, 1)
+      if (!id) return
+      if (id !== p.selectedAgentId) { p.onAgentClick(id); panAfterSelect(id); announce(id) }
+      // Card already open: move focus into it (it mounts with focus itself on a fresh selection)
+      requestAnimationFrame(() => {
+        const card = document.querySelector<HTMLElement>('.glass-card[role="dialog"]')
+        const target = card?.querySelector<HTMLElement>('button, [href], input, [tabindex]:not([tabindex="-1"])') ?? card
+        if (target && !target.contains(document.activeElement)) target.focus({ preventScroll: true })
+      })
+      wakeFrames()
+      return
+    }
+    const id = stepAgentId(navigableAgentIds(p.liveAgents), p.selectedAgentId ?? lastFocusedRef.current, action === 'next' ? 1 : -1)
+    if (!id) return
+    lastFocusedRef.current = id
+    if (onAgentKeySelect) onAgentKeySelect(id)
+    else p.onAgentClick(id)
+    panAfterSelect(id)
+    announce(id)
+    wakeFrames()
+  }, [panAfterSelect, announce, openMenuForSelection, onAgentKeySelect])
+  // The ContextMenu key also fires a `contextmenu` event on the focused container: route it to the
+  // agent menu (once) instead of the browser's own menu. Pointer right-clicks land on the canvas.
+  const handleContainerContextMenu = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return
+    e.preventDefault()
+    if (performance.now() - lastMenuKeyRef.current > 500) openMenuForSelection()
+  }, [openMenuForSelection])
 
   // Keep drawPropsRef in sync with interaction state
   drawPropsRef.current.isDragging = isDragging
@@ -376,7 +442,7 @@ export function AgentCanvas({
           if (a.state === 'thinking' || a.state === 'tool_calling' || a.state === 'waiting_permission' || a.messageBubbles.length > 0) { ambient = true; break }
         }
       }
-      const busyFull = particles.length > 0 || effectsRef.current.length > 0 || timestamp < settleUntilRef.current
+      const busyFull = (!reducedMotionRef.current && (particles.length > 0 || effectsRef.current.length > 0)) || timestamp < settleUntilRef.current
       if (!changed && !ambient && !busyFull) return 'idle'
       timeRef.current += deltaTime
 
@@ -404,7 +470,8 @@ export function AgentCanvas({
       }
 
       ctx.clearRect(0, 0, w, h)
-      updateDepthParticles(depthParticlesRef.current, deltaTime, w, h)
+      // Reduced motion: the background starfield holds still
+      if (!reducedMotionRef.current) updateDepthParticles(depthParticlesRef.current, deltaTime, w, h)
 
       let activeAgentPos: { x: number; y: number; color: string } | undefined
       for (const [, agent] of agents) {
@@ -483,7 +550,7 @@ export function AgentCanvas({
       drawDiscoveryConnections(ctx, discoveries, agents)
       drawEdges(ctx, edges, agents, toolCalls, activeEdgeIds, timeRef.current, focusSet, selectedAgentId ?? hoveredAgentId, dimAlpha, dimEase)
       drawToolCalls(ctx, toolCalls, timeRef.current, selectedToolCallId, focusSet, dimAlpha, dimEase)
-      drawDiscoveries(ctx, discoveries, agents, selectedDiscoveryId)
+      drawDiscoveries(ctx, discoveries, agents, selectedDiscoveryId, transform.scale)
       // Bubbles first: node name plates are drawn over them, never the other way round
       drawMessageBubblesWorld(ctx, agents, simTimeRef.current)
       drawAgents(ctx, agents, selectedAgentId, hoveredAgentId, showStats, timeRef.current, focusSet, degreeMap, transform.scale, dimAlpha, agentEase)
@@ -493,8 +560,11 @@ export function AgentCanvas({
       dimEaseMapRef.current.sweep()
       sizeEaseMapRef.current.sweep()
       if (showCostOverlay) drawCostLabels(ctx, agents, toolCalls)
-      drawParticles(ctx, particles, edgeMap, agents, toolCalls, timeRef.current)
-      drawEffects(ctx, effectsRef.current)
+      // Reduced motion: no travelling edge particles and no burst/ripple effects (edges still show activity)
+      if (!reducedMotionRef.current) {
+        drawParticles(ctx, particles, edgeMap, agents, toolCalls, timeRef.current)
+        drawEffects(ctx, effectsRef.current)
+      }
 
       if (selectedAgentId) {
         const agent = agents.get(selectedAgentId)
@@ -566,7 +636,17 @@ export function AgentCanvas({
   }, [])
 
   return (
-    <div ref={containerRef} className="relative w-full h-full overflow-hidden" style={{ cursor: isDragging ? 'grabbing' : 'grab' }}>
+    <div
+      ref={containerRef}
+      className="af-canvas-focus relative w-full h-full overflow-hidden"
+      style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
+      tabIndex={0}
+      role="application"
+      aria-roledescription="agent graph"
+      aria-label="Agent graph. Arrow keys select agents, Enter opens details, Shift+F10 opens the agent menu."
+      onKeyDown={handleKeyDown}
+      onContextMenu={handleContainerContextMenu}
+    >
       <canvas
         ref={mainCanvasRef}
         role="img"
@@ -575,6 +655,7 @@ export function AgentCanvas({
         {...handlers}
         className="w-full h-full"
       />
+      <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
     </div>
   )
 }
