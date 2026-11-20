@@ -1,5 +1,6 @@
 import { Agent, ToolCallNode, Discovery, ANIM, NODE } from './agent-types'
 import { BUBBLE_HOLD, BUBBLE_FADE_OUT, BUBBLE_MAX_W, TOOL_CARD_W, TOOL_CARD_H, DISC_BOUNDS_HALF_W, DISC_BOUNDS_HALF_H } from './canvas-constants'
+import { isCoarsePointer } from './coarse-pointer'
 
 /** Extra padding added to agent node radii for auto-fit bounding box */
 const AUTOFIT_AGENT_PADDING = 22
@@ -20,9 +21,13 @@ const LABEL_CLEAR_Y_COMPACT = 78
 const FIT_LABEL_HALF_W_COMPACT = 58
 const FIT_LABEL_ROOM_COMPACT = 62
 
-/** Phone-sized viewport (portrait or landscape): the fit reserves room for screen-constant labels. Desktop stays on the original rules. */
-export function isCompactFitViewport(d: { width: number; height: number }): boolean {
-  return d.width <= 768 || d.height <= 500
+/**
+ * Phone-sized viewport: the fit reserves room for screen-constant labels. Same test the overlay
+ * uses to switch plates to compact (width <= 768 or a coarse pointer, which covers landscape
+ * phones), so a short desktop window keeps the original rules and full-size plates.
+ */
+export function isCompactFitViewport(d: { width: number; height: number }, coarsePointer: boolean = isCoarsePointer()): boolean {
+  return d.width <= 768 || coarsePointer
 }
 
 /**
@@ -72,6 +77,8 @@ export interface FitInput {
   rightInset?: number
   /** Pixels at the left of the viewport covered by floating chrome (phone view controls); fit centers right of it */
   leftInset?: number
+  /** Override the `(pointer: coarse)` media match (tests); defaults to the live query */
+  coarsePointer?: boolean
 }
 
 export interface FitCache {
@@ -228,7 +235,7 @@ export function computeFitTransform(input: FitInput, cache: FitCache): Transform
   // Padding is in screen px, not world units: world padding would eat most of
   // a short (landscape phone) viewport once zoomed out. Labels hang below
   // nodes at a constant screen size, so the bottom pad is larger.
-  const compact = isCompactFitViewport(dimensions)
+  const compact = isCompactFitViewport(dimensions, input.coarsePointer ?? isCoarsePointer())
   const padX = Math.max(clamp(dimensions.width * 0.08, 24, ANIM.viewportPadding), compact ? FIT_LABEL_HALF_W_COMPACT : 0)
   const padTop = clamp(availH * 0.05, 12, 48)
   const padBottom = padTop + (compact ? FIT_LABEL_ROOM_COMPACT : FIT_LABEL_ROOM)

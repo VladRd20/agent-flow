@@ -22,6 +22,11 @@ function fitFixtures(): (FitInput & { label: string })[] {
     { label: 'all-1280-cost', agents: all, toolCalls: new Map(), dimensions: { width: 1280, height: 800 }, bottomInset: 96, topInset: 60, rightInset: 260, ...base },
     { label: 'single-1280', agents: single, toolCalls: tools, dimensions: { width: 1280, height: 800 }, bottomInset: 96, topInset: 60, ...base },
     { label: 'single-1920', agents: single, toolCalls: tools, dimensions: { width: 1920, height: 1080 }, bottomInset: 96, topInset: 60, ...base },
+    // Short desktop windows (fine pointer): still the desktop rules
+    { label: 'all-1280x480', agents: all, toolCalls: new Map(), dimensions: { width: 1280, height: 480 }, bottomInset: 96, topInset: 60, coarsePointer: false, ...base },
+    { label: 'single-1280x480', agents: single, toolCalls: tools, dimensions: { width: 1280, height: 480 }, bottomInset: 96, topInset: 60, coarsePointer: false, ...base },
+    { label: 'all-1600x450', agents: all, toolCalls: new Map(), dimensions: { width: 1600, height: 450 }, bottomInset: 96, topInset: 60, coarsePointer: false, ...base },
+    { label: 'single-1600x450', agents: single, toolCalls: tools, dimensions: { width: 1600, height: 450 }, bottomInset: 96, topInset: 60, coarsePointer: false, ...base },
   ]
 }
 
@@ -31,6 +36,10 @@ const BEFORE: Record<string, { x: number; y: number; scale: number }> = {
   'all-1280-cost': { x: 482, y: 365.99999999999994, scale: 0.21903999999999996 },
   'single-1280': { x: 487.66861499364677, y: 248.50673443456157, scale: 1.3662007623888184 },
   'single-1920': { x: 792.75, y: 376.99999999999994, scale: 1.5 },
+  'all-1280x480': { x: 640, y: 206, scale: 0.10384000000000002 },
+  'single-1280x480': { x: 533.5830882352941, y: 123.92058823529412, scale: 0.9544117647058824 },
+  'all-1600x450': { x: 800, y: 191, scale: 0.09304000000000001 },
+  'single-1600x450': { x: 704.6511029411764, y: 117.45735294117647, scale: 0.8551470588235295 },
 }
 
 test('desktop fit output is identical to before the phone fit changes', () => {
@@ -39,10 +48,11 @@ test('desktop fit output is identical to before the phone fit changes', () => {
   }
 })
 
-test('compact viewport detection covers portrait and landscape phones only', () => {
-  assert.equal(isCompactFitViewport({ width: 1280, height: 800 }), false)
-  assert.equal(isCompactFitViewport({ width: 375, height: 667 }), true)
-  assert.equal(isCompactFitViewport({ width: 844, height: 390 }), true)
+test('compact viewport detection matches the overlay: narrow, or a coarse pointer', () => {
+  assert.equal(isCompactFitViewport({ width: 1280, height: 800 }, false), false)
+  assert.equal(isCompactFitViewport({ width: 1280, height: 480 }, false), false, 'short desktop window stays desktop')
+  assert.equal(isCompactFitViewport({ width: 375, height: 667 }, false), true)
+  assert.equal(isCompactFitViewport({ width: 844, height: 390 }, true), true, 'landscape phone')
 })
 
 test('phone fit keeps the outermost nodes a name-plate half-width inside the usable band', () => {

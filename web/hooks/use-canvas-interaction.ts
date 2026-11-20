@@ -380,6 +380,8 @@ export function useCanvasInteraction({
     e.preventDefault()
     const s = touchStateRef.current
     clearLongPressTimer()
+    // A cancelled touch (iOS system gesture, alert, palm rejection) is never a tap
+    const cancelled = e.type === 'touchcancel'
     if (longPressEnd(longPressRef.current)) {
       // The long-press opened the context menu: no tap-select / drag commit for this touch
       dragLerpRef.current = null
@@ -415,7 +417,7 @@ export function useCanvasInteraction({
         panVelocityRef.current.active = true
       }
       const screenDist = Math.abs(s.lastX - s.startX) + Math.abs(s.lastY - s.startY)
-      if (screenDist < ANIM.dragThresholdPx) {
+      if (!cancelled && screenDist < ANIM.dragThresholdPx) {
         // Tap — select whatever's under it
         const pos = screenToCanvas(s.lastX, s.lastY)
         const agentId = findAgentAt(pos.x, pos.y)
@@ -446,7 +448,7 @@ export function useCanvasInteraction({
     } else if (s.mode === 'agent-drag' && dragLerpRef.current) {
       drawPropsRef.current.onAgentDrag(dragLerpRef.current.agentId, dragLerpRef.current.targetX, dragLerpRef.current.targetY)
       dragLerpRef.current = null
-    } else if (s.mode === 'agent-drag' && s.agentId) {
+    } else if (s.mode === 'agent-drag' && s.agentId && !cancelled) {
       // Finger lifted without dragging: a tap on a node selects it (same as a mouse click)
       drawPropsRef.current.onAgentClick(s.agentId)
     }
