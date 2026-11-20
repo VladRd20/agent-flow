@@ -234,7 +234,7 @@
   /* Bottom edge of the control bar; floating panels sit above this */
   --af-above-bar: calc(var(--af-bottom) + var(--af-bottom-bar-h));
   --af-min-font: 12px;
-  /* Type scale (desktop). Mobile keeps the 12px floor above. No text below 10px. */
+  /* Type scale (desktop). The mobile media block raises meta/body to --af-min-font. No text below 10px. */
   --af-fs-meta: 10px;   /* labels, units, timestamps, chips */
   --af-fs-body: 11px;   /* transcript, feed, file rows, tool bodies */
   --af-fs-title: 12px;  /* panel titles */
@@ -400,6 +400,12 @@ input, textarea {
   .text-\[10px\],
   .text-\[11px\] {
     font-size: var(--af-min-font);
+  }
+
+  /* Same floor for the type-scale tokens (text-[length:var(--af-fs-*)]). */
+  :root {
+    --af-fs-meta: var(--af-min-font);
+    --af-fs-body: var(--af-min-font);
   }
 
   /* iOS Safari zooms the page when focusing an input below 16px. */
