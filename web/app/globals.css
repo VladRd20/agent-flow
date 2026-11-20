@@ -255,9 +255,11 @@
   outline: 2px solid rgba(102, 204, 255, 0.9);
   outline-offset: -3px;
 }
-/* Landscape phone / short window: view controls become a column at the right edge, above the
-   control bar (a row there sat on top of nodes and labels). Very short screens wrap it inward. */
-@media (max-height: 500px) {
+/* Landscape phone: view controls become a column at the right edge, above the control bar (a row
+   there sat on top of nodes and labels). Very short screens wrap it inward. Fine-pointer short
+   windows keep the left column (the desktop chat panel owns the bottom-right). Same media as
+   useIsMobile's landscape branch, so the fit insets view-controls.tsx publishes match. */
+@media (pointer: coarse) and (max-height: 500px) {
   .af-view-controls {
     left: auto !important;
     right: var(--af-edge-right);

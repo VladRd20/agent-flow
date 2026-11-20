@@ -1,7 +1,7 @@
 'use client'
 
 import { setViewAspect } from '@/lib/view-aspect'
-import { useRef, useEffect, useState, useCallback } from 'react'
+import { useRef, useEffect, useState, useCallback, useId } from 'react'
 import { getBottomInset, getTopInset, getRightInset, getKeepOuts } from '@/lib/layout-insets'
 import { Particle, Edge, DepthParticle } from '@/lib/agent-types'
 import type { SimulationState } from '@/hooks/simulation/types'
@@ -210,6 +210,7 @@ export function AgentCanvas({
   // Arrow keys walk the agents (map order) selecting + panning to each; Enter opens/focuses the
   // detail card; Shift+F10 / ContextMenu opens the agent menu at the node. Escape stays global.
   const [announcement, setAnnouncement] = useState('')
+  const keyHelpId = useId()
   const lastMenuKeyRef = useRef(0)
   const announce = useCallback((id: string) => {
     const a = drawPropsRef.current.liveAgents.get(id)
@@ -641,9 +642,12 @@ export function AgentCanvas({
       className="af-canvas-focus relative w-full h-full overflow-hidden"
       style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
       tabIndex={0}
-      role="application"
+      // No role="application": it would hide the canvas summary from browse mode. A labelled group
+      // carries the live summary; the key help is the description.
+      role="group"
       aria-roledescription="agent graph"
-      aria-label="Agent graph. Arrow keys select agents, Enter opens details, Shift+F10 opens the agent menu."
+      aria-label={ariaLabel ?? 'Agent graph'}
+      aria-describedby={keyHelpId}
       onKeyDown={handleKeyDown}
       onContextMenu={handleContainerContextMenu}
     >
@@ -655,6 +659,7 @@ export function AgentCanvas({
         {...handlers}
         className="w-full h-full"
       />
+      <div id={keyHelpId} className="sr-only">Arrow keys select agents, Enter opens details, Shift+F10 opens the agent menu.</div>
       <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
     </div>
   )

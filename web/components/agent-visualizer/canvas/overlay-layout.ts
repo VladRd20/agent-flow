@@ -5,6 +5,7 @@ import {
   TOOL_MAX_CARD_W, CONTEXT_RING, AGENT_DRAW, screenFontPx,
 } from '@/lib/canvas-constants'
 import { formatTokens, formatModelName } from '@/lib/utils'
+import { isCoarsePointer } from '@/lib/coarse-pointer'
 import { getNodeSizeMultiplier } from './node-size'
 import { measureTextCached } from './render-cache'
 import { truncateText, wrapText } from './draw-misc'
@@ -193,13 +194,6 @@ export function isForcedLabel(agent: Pick<Agent, 'isMain'>, selected: boolean, h
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-let coarseCached: boolean | null = null
-function isCoarsePointer(): boolean {
-  if (coarseCached === null) {
-    coarseCached = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches
-  }
-  return coarseCached
-}
 
 function snapPx(v: number, dpr: number): number {
   return Math.round(v * dpr) / dpr
