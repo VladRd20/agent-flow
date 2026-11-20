@@ -10,7 +10,7 @@ import { useEscapeKey } from '@/hooks/use-escape-key'
 import { stopPropagationHandlers } from './shared-ui'
 import { useMenuNav } from '@/hooks/use-menu-nav'
 import { getBottomInset } from '@/lib/layout-insets'
-import { shouldFlipUp } from '@/lib/menu-keys'
+import { placeMenuTop } from '@/lib/menu-keys'
 
 /** Approximate width used only to keep the menu on-screen on narrow viewports (below) */
 const ESTIMATED_MENU_WIDTH = 180
@@ -41,7 +41,7 @@ export function GlassContextMenu({ position, items, onClose }: ContextMenuProps)
   useLayoutEffect(() => {
     const h = ref.current?.getBoundingClientRect().height ?? 0
     const limit = window.innerHeight - getBottomInset() - CARD.margin
-    setFlipTop(shouldFlipUp(position.y, h, limit) ? Math.max(0, position.y - h) : null)
+    setFlipTop(placeMenuTop(position.y, h, limit))
   }, [position.x, position.y, menuEl])
 
   // On mobile, clamp so a long-press/right-click near a screen edge doesn't

@@ -110,7 +110,7 @@ function SessionTranscriptPanelImpl({
               aria-label="Filter messages"
               aria-pressed={showSearch}
               onClick={() => { setShowSearch(s => !s); if (showSearch) setSearchQuery('') }}
-              className="af-hit text-[length:var(--af-fs-meta)] font-mono px-1.5 py-0.5 rounded transition-all"
+              className="af-hit af-min24 text-[length:var(--af-fs-meta)] font-mono px-1.5 py-0.5 rounded transition-all"
               style={{
                 background: showSearch ? COLORS.toggleActive : 'transparent',
                 color: showSearch ? COLORS.assistantText : COLORS.textMuted,

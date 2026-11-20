@@ -23,3 +23,13 @@ export function shouldFlipUp(y: number, menuHeight: number, limitBottom: number,
   if (y + menuHeight <= limitBottom) return false
   return y - menuHeight >= limitTop
 }
+
+/**
+ * Top edge for a fixed menu opened at `y`: null keeps `y`; otherwise flip above `y`, or, when it fits
+ * neither side, pin it so its bottom sits at `limitBottom` (never above `limitTop`).
+ */
+export function placeMenuTop(y: number, menuHeight: number, limitBottom: number, limitTop = 0): number | null {
+  if (y + menuHeight <= limitBottom) return null
+  if (y - menuHeight >= limitTop) return y - menuHeight
+  return Math.max(limitTop, limitBottom - menuHeight)
+}
