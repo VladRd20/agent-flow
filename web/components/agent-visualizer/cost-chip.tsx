@@ -20,14 +20,13 @@ export const CostChip = memo(function CostChip({ cost, tokens, active, onToggle,
       onClick={onToggle}
       aria-pressed={active}
       aria-label={`${costSummarySentence(cost, tokens)}. Toggle cost breakdown`}
-      title={`Total cost. ${COST_TOTAL_TOOLTIP}. Click to toggle breakdown`}
-      className="af-hit flex items-center gap-1 rounded px-1.5 py-0.5 whitespace-nowrap"
+      title={`Total cost. ${COST_TOTAL_TOOLTIP}. Click to toggle breakdown ($)`}
+      className="af-hit af-min24 af-row44 flex items-center gap-1 rounded px-1.5 py-0.5 whitespace-nowrap"
       style={{
         fontVariantNumeric: 'tabular-nums',
         background: active ? COLORS.costActiveBg : COLORS.toggleInactive,
         border: `1px solid ${COLORS.toggleBorder}`,
         color: active ? COLORS.complete : COLORS.costText,
-        minHeight: compact ? 32 : undefined,
       }}
     >
       <span aria-hidden="true">{formatCostUsd(cost)}</span>

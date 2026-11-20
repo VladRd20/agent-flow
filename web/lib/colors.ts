@@ -73,6 +73,9 @@ export const COLORS = {
   // Live indicator
   liveDot: '#ff4444',
   liveText: '#ff6666',
+  // ui-pass: chrome
+  liveBadgeDot: '#66ffaa',
+  liveBadgeText: '#4fd99a',
   liveResumeBg: 'rgba(255, 68, 68, 0.15)',
   liveResumeBorder: 'rgba(255, 68, 68, 0.35)',
 

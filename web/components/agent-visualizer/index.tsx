@@ -117,6 +117,18 @@ export function AgentVisualizer() {
   const statusSummary = useMemo(() => summarizeAgentStates(liveAgents), [liveAgents])
 
   const selection = useSelectionState({ agents, toolCalls, discoveries })
+  // Arrow-key selection on the canvas keeps focus on the canvas (the detail card must not take it);
+  // a click/tap/Enter selection lets the card focus itself.
+  const [cardAutoFocus, setCardAutoFocus] = useState(true)
+  const { handleAgentClick } = selection
+  const handleCanvasAgentClick = useCallback((id: string | null) => {
+    setCardAutoFocus(true)
+    handleAgentClick(id)
+  }, [handleAgentClick])
+  const handleCanvasAgentKeySelect = useCallback((id: string) => {
+    setCardAutoFocus(false)
+    handleAgentClick(id)
+  }, [handleAgentClick])
   const { clearAllSelections, clearAgent, selectedAgentId: selectedAgentIdSel } = selection
 
   const [showStats, setShowStats] = useState(false)
@@ -434,7 +446,8 @@ export function AgentVisualizer() {
         showHexGrid={showHexGrid}
         zoomToFitTrigger={zoomToFitTrigger}
         pauseAutoFit={selection.contextMenu !== null}
-        onAgentClick={selection.handleAgentClick}
+        onAgentClick={handleCanvasAgentClick}
+        onAgentKeySelect={handleCanvasAgentKeySelect}
         onAgentOpen={isAllView ? handleOpenAgentSession : undefined}
         onAgentHover={selection.setHoveredAgentId}
         onAgentDrag={updateAgentPosition}
@@ -477,6 +490,7 @@ export function AgentVisualizer() {
         <div {...stopPropagationHandlers}>
           <AgentDetailCard
             agent={selectedAgent}
+            autoFocus={cardAutoFocus}
             onClose={selection.clearAgent}
             onOpenSession={isAllView && selectedAgent.sessionId ? () => handleOpenAgentSession(selectedAgent.id) : undefined}
             conversation={isMobile ? selectedConversation : undefined}

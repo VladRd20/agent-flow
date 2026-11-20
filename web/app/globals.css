@@ -234,7 +234,7 @@
   /* Bottom edge of the control bar; floating panels sit above this */
   --af-above-bar: calc(var(--af-bottom) + var(--af-bottom-bar-h));
   --af-min-font: 12px;
-  /* Type scale (desktop). Mobile keeps the 12px floor above. No text below 10px. */
+  /* Type scale (desktop). The mobile media block raises meta/body to --af-min-font. No text below 10px. */
   --af-fs-meta: 10px;   /* labels, units, timestamps, chips */
   --af-fs-body: 11px;   /* transcript, feed, file rows, tool bodies */
   --af-fs-title: 12px;  /* panel titles */
@@ -246,6 +246,26 @@
   --af-panel-bg: rgba(8, 12, 24, 0.85);
   --af-menu-bg: rgba(8, 12, 24, 0.92);
   --af-blur: 20px;
+}
+
+/* ui-pass: canvas */
+/* The focusable graph fills the viewport: draw its keyboard ring inside the edge, and never on pointer focus. */
+.af-canvas-focus:focus { outline: none; }
+.af-canvas-focus:focus-visible {
+  outline: 2px solid rgba(102, 204, 255, 0.9);
+  outline-offset: -3px;
+}
+/* Landscape phone / short window: view controls become a column at the right edge, above the
+   control bar (a row there sat on top of nodes and labels). Very short screens wrap it inward. */
+@media (max-height: 500px) {
+  .af-view-controls {
+    left: auto !important;
+    right: var(--af-edge-right);
+    flex-wrap: wrap-reverse;
+    align-content: flex-start;
+    max-height: calc(100vh - var(--af-feed-top) - var(--af-above-bar) - 16px);
+    max-height: calc(100dvh - var(--af-feed-top) - var(--af-above-bar) - 16px);
+  }
 }
 
 /* Never let the page itself scroll or rubber-band; the app is a fixed canvas. */
@@ -382,6 +402,12 @@ input, textarea {
     font-size: var(--af-min-font);
   }
 
+  /* Same floor for the type-scale tokens (text-[length:var(--af-fs-*)]). */
+  :root {
+    --af-fs-meta: var(--af-min-font);
+    --af-fs-body: var(--af-min-font);
+  }
+
   /* iOS Safari zooms the page when focusing an input below 16px. */
   input, textarea, select {
     font-size: 16px !important;
@@ -486,3 +512,16 @@ html[data-af-menu-open] .af-feed-pill {
 @media not all and (pointer: coarse) and (max-height: 500px) and (min-aspect-ratio: 3/2) {
   .af-vc-portrait-hide { display: none !important; pointer-events: none !important; }
 }
+
+/* ui-pass: chrome */
+@media (pointer: fine) {
+  /* Real (not just pseudo-element) 24px minimum for compact chrome controls */
+  .af-min24 { min-height: 24px; min-width: 24px; display: inline-flex; align-items: center; justify-content: center; }
+}
+@media (pointer: coarse) {
+  .af-row44 { min-height: 44px; }
+}
+.af-live-pulse {
+  box-shadow: 0 0 8px var(--af-live-dot), 0 0 16px rgba(102, 255, 170, 0.3);
+}
+.af-chrome-sep { width: 1px; align-self: stretch; min-height: 14px; flex-shrink: 0; }

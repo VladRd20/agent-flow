@@ -8,6 +8,10 @@ import {
   findDiscoveryAt as findDiscoveryAtPure,
 } from '@/components/agent-visualizer/canvas/index'
 import type { Transform } from './use-canvas-camera'
+import { prefersReducedMotion } from '@/lib/reduced-motion'
+import {
+  LONG_PRESS_MS, createLongPress, longPressStart, longPressMove, longPressCancel, longPressFire, longPressEnd,
+} from '@/lib/canvas-keyboard-nav'
 
 interface InteractionCallbacks {
   onAgentClick: (agentId: string | null) => void
@@ -71,8 +75,8 @@ export function useCanvasInteraction({
   }, [drawPropsRef, simTimeRef])
 
   const findDiscoveryAt = useCallback((x: number, y: number): string | null => {
-    return findDiscoveryAtPure(x, y, drawPropsRef.current.discoveries)
-  }, [drawPropsRef])
+    return findDiscoveryAtPure(x, y, drawPropsRef.current.discoveries, transformRef.current.scale)
+  }, [drawPropsRef, transformRef])
 
   // ─── Mouse Handlers ─────────────────────────────────────────────────────
 
@@ -134,7 +138,8 @@ export function useCanvasInteraction({
     const dt_ = dragTargetRef.current
     if (dt_?.type === 'canvas') {
       const v = panVelocityRef.current
-      if (Math.abs(v.vx) > ANIM.inertiaThreshold || Math.abs(v.vy) > ANIM.inertiaThreshold) {
+      // Reduced motion: the pan stops where the pointer let go (no inertia glide)
+      if (!prefersReducedMotion() && (Math.abs(v.vx) > ANIM.inertiaThreshold || Math.abs(v.vy) > ANIM.inertiaThreshold)) {
         panVelocityRef.current.active = true
       }
     }
@@ -238,6 +243,16 @@ export function useCanvasInteraction({
     pinchMidX: 0, pinchMidY: 0,
   })
 
+  // Long-press on a node opens its context menu: touchstart is preventDefault-ed (so iOS never
+  // fires `contextmenu`), hence a timer of our own.
+  const longPressRef = useRef(createLongPress())
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clearLongPressTimer = () => {
+    if (longPressTimerRef.current !== null) clearTimeout(longPressTimerRef.current)
+    longPressTimerRef.current = null
+  }
+  useEffect(() => clearLongPressTimer, [])
+
   const touchDist = (t0: Touch, t1: Touch) => Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY)
   const touchMid = (t0: Touch, t1: Touch) => ({ x: (t0.clientX + t1.clientX) / 2, y: (t0.clientY + t1.clientY) / 2 })
 
@@ -246,6 +261,8 @@ export function useCanvasInteraction({
     e.preventDefault()
     const s = touchStateRef.current
     if (e.touches.length === 2) {
+      longPressCancel(longPressRef.current)
+      clearLongPressTimer()
       const [t0, t1] = [e.touches[0], e.touches[1]]
       s.mode = 'pinch'
       s.pinchStartDist = touchDist(t0, t1)
@@ -279,6 +296,18 @@ export function useCanvasInteraction({
       s.agentId = agentId
       setIsDragging(true)
       dragTargetRef.current = { type: 'agent', id: agentId, startX: t.clientX, startY: t.clientY }
+      const lp = longPressRef.current
+      longPressStart(lp, t.clientX, t.clientY)
+      clearLongPressTimer()
+      const x = t.clientX, y = t.clientY
+      longPressTimerRef.current = setTimeout(() => {
+        longPressTimerRef.current = null
+        if (!longPressFire(lp)) return
+        // The finger stays down: drop the drag so lifting it neither moves nor selects the node
+        dragLerpRef.current = null
+        const synthetic = { clientX: x, clientY: y, preventDefault() {}, stopPropagation() {} } as unknown as React.MouseEvent
+        drawPropsRef.current.onContextMenu(synthetic, 'agent', agentId)
+      }, LONG_PRESS_MS)
     } else {
       s.mode = 'tap-or-pan'
       setIsDragging(true)
@@ -336,6 +365,8 @@ export function useCanvasInteraction({
     } else if (s.mode === 'agent-drag' && s.agentId) {
       const t = e.touches[0]
       if (!t) return
+      if (longPressMove(longPressRef.current, t.clientX, t.clientY, ANIM.dragThresholdPx)) clearLongPressTimer()
+      if (longPressRef.current.fired) return
       const pos = screenToCanvas(t.clientX, t.clientY)
       const screenDist = Math.abs(t.clientX - s.startX) + Math.abs(t.clientY - s.startY)
       if (screenDist > ANIM.dragThresholdPx) {
@@ -348,6 +379,15 @@ export function useCanvasInteraction({
   handleTouchEndRef.current = (e: TouchEvent) => {
     e.preventDefault()
     const s = touchStateRef.current
+    clearLongPressTimer()
+    if (longPressEnd(longPressRef.current)) {
+      // The long-press opened the context menu: no tap-select / drag commit for this touch
+      dragLerpRef.current = null
+      s.mode = 'none'
+      setIsDragging(false)
+      dragTargetRef.current = null
+      return
+    }
     if (s.mode === 'pinch') {
       // Pinch ended — if one finger remains, resume it as a pan from here
       if (e.touches.length === 1) {
@@ -370,7 +410,8 @@ export function useCanvasInteraction({
 
     if (s.mode === 'tap-or-pan') {
       const v = panVelocityRef.current
-      if (Math.abs(v.vx) > ANIM.inertiaThreshold || Math.abs(v.vy) > ANIM.inertiaThreshold) {
+      // Reduced motion: the pan stops where the pointer let go (no inertia glide)
+      if (!prefersReducedMotion() && (Math.abs(v.vx) > ANIM.inertiaThreshold || Math.abs(v.vy) > ANIM.inertiaThreshold)) {
         panVelocityRef.current.active = true
       }
       const screenDist = Math.abs(s.lastX - s.startX) + Math.abs(s.lastY - s.startY)
@@ -405,6 +446,9 @@ export function useCanvasInteraction({
     } else if (s.mode === 'agent-drag' && dragLerpRef.current) {
       drawPropsRef.current.onAgentDrag(dragLerpRef.current.agentId, dragLerpRef.current.targetX, dragLerpRef.current.targetY)
       dragLerpRef.current = null
+    } else if (s.mode === 'agent-drag' && s.agentId) {
+      // Finger lifted without dragging: a tap on a node selects it (same as a mouse click)
+      drawPropsRef.current.onAgentClick(s.agentId)
     }
 
     s.mode = 'none'

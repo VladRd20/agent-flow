@@ -4,7 +4,8 @@ import { memo, useEffect, useRef } from "react"
 import { Z } from "@/lib/agent-types"
 import { COLORS } from "@/lib/colors"
 import { useIsMobile } from "@/hooks/use-is-mobile"
-import { setLeftInset, setFitBottomInset, setKeepOut } from "@/lib/layout-insets"
+import { setLeftInset, setRightInset, setFitBottomInset, setKeepOut } from "@/lib/layout-insets"
+import { controlsFitInsets, unionRect } from "@/lib/view-controls-insets"
 
 interface ViewControlsProps {
   /** Hide while a mobile sheet is open (keeps state, drops out of layout/hit-testing) */
@@ -61,29 +62,27 @@ export const ViewControls = memo(function ViewControls({
   const isMobile = useIsMobile()
   const size = isMobile ? 'w-11 h-11' : 'w-9 h-9'
   const ref = useRef<HTMLDivElement>(null)
-  // Publish where the buttons sit: fit-to-view keeps cards clear of them (phones), and bubbles /
-  // tool cards route around them (all sizes). Column = portrait phone, row = landscape phone.
+  // Publish where the buttons sit (measured from the DOM): fit-to-view keeps cards clear of them
+  // (phones), and bubbles / tool cards route around them (all sizes). Portrait phone = column at the
+  // left edge, landscape phone = column at the right edge (the landscape detail sheet takes the left).
   useEffect(() => {
     const el = ref.current
     const clear = () => {
       setLeftInset('view-controls', 0)
+      setRightInset('view-controls', 0)
       setFitBottomInset('view-controls', 0)
       setKeepOut('view-controls', null)
     }
     if (!el) { clear(); return }
     const publish = () => {
-      const r = el.getBoundingClientRect()
-      if (r.width <= 0 || r.height <= 0) { clear(); return }
-      setKeepOut('view-controls', { x: r.left, y: r.top, w: r.width, h: r.height })
-      if (!isMobile) { setLeftInset('view-controls', 0); setFitBottomInset('view-controls', 0); return }
-      if (r.width > r.height) {
-        // Row (landscape): cards must end above its top edge
-        setLeftInset('view-controls', 0)
-        setFitBottomInset('view-controls', window.innerHeight - r.top + 24)
-      } else {
-        setFitBottomInset('view-controls', 0)
-        setLeftInset('view-controls', r.right + 8)
-      }
+      // Union of the buttons: a wrapped column (very short landscape) can spill past the box
+      const r = unionRect([...el.children].map(c => c.getBoundingClientRect()))
+      if (!r) { clear(); return }
+      setKeepOut('view-controls', r)
+      const ins = controlsFitInsets(r, window.innerWidth, window.innerHeight, isMobile)
+      setLeftInset('view-controls', ins.left)
+      setRightInset('view-controls', ins.right)
+      setFitBottomInset('view-controls', ins.bottom)
     }
     publish()
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(publish) : null
@@ -100,7 +99,7 @@ export const ViewControls = memo(function ViewControls({
       ref={ref}
       role="group"
       aria-label="View controls"
-      className={`absolute flex flex-col gap-1 [@media(max-height:500px)]:flex-row ${hidden && keepInLandscape ? 'af-vc-portrait-hide' : ''}`}
+      className={`af-view-controls absolute flex flex-col gap-1 ${hidden && keepInLandscape ? 'af-vc-portrait-hide' : ''}`}
       style={{
         left: 'var(--af-edge-left)',
         bottom: 'calc(var(--af-above-bar) + 8px)',
