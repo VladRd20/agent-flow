@@ -1,4 +1,4 @@
-import { useCallback, useEffect, type RefObject } from 'react'
+import { useCallback, useEffect } from 'react'
 import { menuKeyAction } from '@/lib/menu-keys'
 
 const ITEM_SELECTOR = '[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"]'
@@ -12,22 +12,22 @@ function setRoving(list: HTMLElement[], active: number) {
 }
 
 /**
- * Menu behaviour for a `role="menu"` container: focus the first item on open, restore the previously
+ * Menu behaviour for a `role="menu"` container (pass the element held in state, so it works when the menu mounts after the host component): focus the first item on open, restore the previously
  * focused element on close, roving tabindex, Arrow/Home/End, Tab closes (Escape is handled by the
  * caller's layered useEscapeKey). Spread the returned handlers on the menu element.
  */
-export function useMenuNav(menuRef: RefObject<HTMLElement | null>, open: boolean, onClose: () => void) {
+export function useMenuNav(menuEl: HTMLElement | null, open: boolean, onClose: () => void) {
   useEffect(() => {
-    if (!open) return
+    if (!open || !menuEl) return
     const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const list = items(menuRef.current)
+    const list = items(menuEl)
     setRoving(list, 0)
     list[0]?.focus()
     return () => { if (prev && prev.isConnected) prev.focus() }
-  }, [open, menuRef])
+  }, [open, menuEl])
 
   const onKeyDown = useCallback((e: React.KeyboardEvent) => {
-    const list = items(menuRef.current)
+    const list = items(menuEl)
     const cur = list.indexOf(document.activeElement as HTMLElement)
     const action = menuKeyAction(e.key, cur, list.length)
     if (action.type === 'focus') {
@@ -37,13 +37,13 @@ export function useMenuNav(menuRef: RefObject<HTMLElement | null>, open: boolean
     } else if (action.type === 'close' && e.key === 'Tab') {
       onClose()
     }
-  }, [menuRef, onClose])
+  }, [menuEl, onClose])
 
   const onFocus = useCallback((e: React.FocusEvent) => {
-    const list = items(menuRef.current)
+    const list = items(menuEl)
     const i = list.indexOf(e.target as HTMLElement)
     if (i >= 0) setRoving(list, i)
-  }, [menuRef])
+  }, [menuEl])
 
   return { onKeyDown, onFocus }
 }

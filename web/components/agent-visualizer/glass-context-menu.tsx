@@ -32,8 +32,9 @@ export function GlassContextMenu({ position, items, onClose }: ContextMenuProps)
 
   useClickOutside(ref, onClose, TIMING.contextMenuDelayMs)
   useEscapeKey(onClose)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const nav = useMenuNav(menuRef, true, onClose)
+  // Held in state: GlassCard renders null on its first pass, so a plain ref would still be empty when effects first run
+  const [menuEl, setMenuEl] = useState<HTMLDivElement | null>(null)
+  const nav = useMenuNav(menuEl, true, onClose)
 
   // If the menu would run into the bottom control bar / viewport bottom, open it upward instead.
   const [flipTop, setFlipTop] = useState<number | null>(null)
@@ -41,7 +42,7 @@ export function GlassContextMenu({ position, items, onClose }: ContextMenuProps)
     const h = ref.current?.getBoundingClientRect().height ?? 0
     const limit = window.innerHeight - getBottomInset() - CARD.margin
     setFlipTop(shouldFlipUp(position.y, h, limit) ? Math.max(0, position.y - h) : null)
-  }, [position.x, position.y])
+  }, [position.x, position.y, menuEl])
 
   // On mobile, clamp so a long-press/right-click near a screen edge doesn't
   // render the menu partially or fully off-screen. Desktop keeps the exact
@@ -68,7 +69,7 @@ export function GlassContextMenu({ position, items, onClose }: ContextMenuProps)
         visible={true}
         style={{ minWidth: 160 }}
       >
-        <div ref={menuRef} className="py-1" role="menu" aria-label="Context menu" {...nav}>
+        <div ref={setMenuEl} className="py-1" role="menu" aria-label="Context menu" {...nav}>
           {items.map((item, i) =>
             item.separator ? (
               <div key={i} role="separator" className="my-1 h-px" style={{ background: COLORS.holoBg10 }} />
