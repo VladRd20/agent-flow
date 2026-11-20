@@ -234,6 +234,18 @@
   /* Bottom edge of the control bar; floating panels sit above this */
   --af-above-bar: calc(var(--af-bottom) + var(--af-bottom-bar-h));
   --af-min-font: 12px;
+  /* Type scale (desktop). Mobile keeps the 12px floor above. No text below 10px. */
+  --af-fs-meta: 10px;   /* labels, units, timestamps, chips */
+  --af-fs-body: 11px;   /* transcript, feed, file rows, tool bodies */
+  --af-fs-title: 12px;  /* panel titles */
+  /* Shape + surface tokens shared by every panel */
+  --af-radius-chip: 4px;
+  --af-radius-panel: 8px;
+  --af-radius-sheet: 12px;
+  --af-glass-bg: rgba(10, 15, 30, 0.7);
+  --af-panel-bg: rgba(8, 12, 24, 0.85);
+  --af-menu-bg: rgba(8, 12, 24, 0.92);
+  --af-blur: 20px;
 }
 
 /* Never let the page itself scroll or rubber-band; the app is a fixed canvas. */

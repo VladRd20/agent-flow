@@ -35,7 +35,7 @@ export const COLORS = {
   message: '#66ccff',
 
   // Context breakdown colors
-  contextSystem: '#555577',     // gray-blue — fixed overhead
+  contextSystem: '#5e5f85',     // gray-blue — fixed overhead
   contextUser: '#66ccff',       // blue — user input
   contextToolResults: '#ffbb44', // amber — expensive!
   contextReasoning: '#cc88ff',  // purple — agent thinking
@@ -149,7 +149,7 @@ export const COLORS = {
 
   // Canvas drawing — cost labels
   costText: '#66ffaa',
-  costTextDim: '#66ffaa80',
+  costTextDim: '#3b9068',
   costPillBg: 'rgba(10, 20, 40, 0.75)',
   costPillStroke: 'rgba(102, 255, 170, 0.3)',
 
@@ -158,25 +158,28 @@ export const COLORS = {
   barFillSub: 'rgba(204, 136, 255, 0.15)',
 
   // ─── Transcript / message feed colors ───────────────────────────────────────
+  // Text tones are solid hex tuned for >= 4.5:1 on the panel bg rgb(8,12,24) (decorative glyphs >= 3:1).
+  // Don't dim text with alpha suffixes; the composited contrast drops below WCAG AA.
 
   // User messages
   userMsgBg: 'rgba(255, 187, 68, 0.06)',
   userMsgBorder: 'rgba(255, 187, 68, 0.12)',
-  userLabel: '#ffbb4490',
+  userLabel: '#ac8035',
   userText: '#ffcc66',
 
   // Assistant messages
-  assistantLabel: '#66ccff80',
+  assistantLabel: '#4990b7',
   assistantText: '#aaeeff',
 
   // Thinking messages
   thinkingBgExpanded: 'rgba(180, 140, 255, 0.06)',
   thinkingBgCollapsed: 'rgba(180, 140, 255, 0.03)',
   thinkingBorder: 'rgba(180, 140, 255, 0.08)',
-  thinkingLabel: '#bb99ff70',
-  thinkingArrow: '#bb99ff55',
+  thinkingLabel: '#8972be',
+  thinkingArrow: '#6a5996',
   thinkingPreview: '#bb99ff',
-  thinkingTextExpanded: '#bb99ff80',
+  thinkingPreviewDim: '#8972be', // collapsed preview: solid, replaces opacity-50 (4.8:1)
+  thinkingTextExpanded: '#957bcd',
   thinkingBorderLeft: 'rgba(180, 140, 255, 0.15)',
 
   // Tool call messages
@@ -188,9 +191,9 @@ export const COLORS = {
   toolResultBg: 'rgba(102, 255, 170, 0.04)',
   bashResultBorder: 'rgba(255, 187, 68, 0.1)',
   toolResultBorder: 'rgba(102, 255, 170, 0.08)',
-  bashResultText: '#aaeeff80',
-  toolResultText: '#66ffaa80',
-  textFaint: '#aaeeff60',
+  bashResultText: '#668f9e',
+  toolResultText: '#3f996d',
+  textFaint: '#5b808f',
 
   // Search highlight
   searchHighlightBg: 'rgba(255,187,68,0.3)',
@@ -206,17 +209,17 @@ export const COLORS = {
   // ─── Tool content colors ────────────────────────────────────────────────────
 
   filePathActive: '#66ccff',
-  filePathInactive: '#66ccff90',
+  filePathInactive: '#4990b7',
   todoCompleted: '#66ffaa',
   todoCompletedText: '#66ffaa90',
-  todoPending: '#66ccff60',
+  todoPending: '#4282a6',
   contentDim: '#aaeeff90',
-  searchIcon: '#66ccff60',
+  searchIcon: '#356887',
 
   // ─── Panel header / chrome text ─────────────────────────────────────────────
 
-  panelLabel: '#66ccff90',
-  panelLabelDim: '#66ccff65',
+  panelLabel: '#4990b7',
+  panelLabelDim: '#4282a6',
   scrollBtnText: '#66ccff',
   scrollbarThumb: 'rgba(100,200,255,0.15)',
 

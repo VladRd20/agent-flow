@@ -1,13 +1,24 @@
 import { CLAUDE_FAMILY_ALTERNATION } from './canvas-constants'
+import { formatCompactTokens } from './cost-summary'
 
 /** Convert a 0–1 alpha value to a two-character hex string (e.g. 0.5 → '80') */
 export function alphaHex(alpha: number): string {
   return Math.floor(alpha * 255).toString(16).padStart(2, '0')
 }
 
-/** Format a token count for display (e.g. 128500 → '128k') */
+/** Format a token count for display: 842, 12.9k, 128k, 1.8M (same format as the cost chip). */
 export function formatTokens(tokens: number): string {
-  return `${Math.floor(tokens / 1000)}k`
+  return formatCompactTokens(tokens)
+}
+
+/** Format a duration in seconds: 4.3s under 10s, 42s under 1m, 4m 12s under 1h, then 1h 15m. */
+export function formatDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0s'
+  if (seconds < 10) return `${seconds.toFixed(1)}s`
+  if (seconds < 60) return `${Math.floor(seconds)}s`
+  const total = Math.floor(seconds)
+  if (total < 3600) return `${Math.floor(total / 60)}m ${total % 60}s`
+  return `${Math.floor(total / 3600)}h ${Math.floor((total % 3600) / 60)}m`
 }
 
 /** Truncate a file path to the last N segments (e.g. '/a/b/c/d.ts' → 'b/c/d.ts') */
