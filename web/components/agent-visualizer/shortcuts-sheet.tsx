@@ -11,12 +11,15 @@ export function ShortcutsSheet() {
   const [open, setOpen] = useState(false)
   const returnRef = useRef<HTMLElement | null>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
+  const openRef = useRef(false)
+  openRef.current = open
 
   useEffect(() => {
-    const onOpen = () => setOpen(o => {
-      if (!o) returnRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-      return !o
-    })
+    const onOpen = () => {
+      if (openRef.current) { closeRef2.current(); return } // `?` again closes, with focus restore
+      returnRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      setOpen(true)
+    }
     window.addEventListener(OPEN_SHORTCUTS_EVENT, onOpen)
     return () => window.removeEventListener(OPEN_SHORTCUTS_EVENT, onOpen)
   }, [])
@@ -27,6 +30,8 @@ export function ShortcutsSheet() {
     returnRef.current = null
     if (el && el.isConnected) el.focus()
   }, [])
+  const closeRef2 = useRef(close)
+  closeRef2.current = close
   useEscapeKey(close, open)
 
   useEffect(() => {

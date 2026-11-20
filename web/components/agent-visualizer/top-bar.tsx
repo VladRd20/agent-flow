@@ -14,6 +14,7 @@ import { useTopChromeInset } from "@/hooks/use-top-chrome-inset"
 import { useOfflineVisible } from "@/hooks/use-offline-visible"
 import type { AgentStatusSummary } from "@/lib/agent-status-summary"
 import { useMenuNav } from "@/hooks/use-menu-nav"
+import { statusSentence } from "@/lib/status-sentence"
 import { OPEN_SHORTCUTS_EVENT } from "@/hooks/use-keyboard-shortcuts"
 import { ShortcutsSheet } from "./shortcuts-sheet"
 
@@ -152,11 +153,14 @@ function StatusSummary({ summary, onSelectAgent }: {
   }
   if (error > 0) parts.push(<span key="error" style={{ color: COLORS.error }}><span aria-hidden="true">✕ </span>{error} error{error === 1 ? '' : 's'}</span>)
   // Plain-text sentence for assistive tech; the live region stays mounted so changes are announced.
-  const sentence = empty ? '' : [
-    active > 0 ? `${active} active` : null,
-    waiting > 0 ? `${waiting} waiting for permission` : null,
-    error > 0 ? `${error} error${error === 1 ? '' : 's'}` : null,
-  ].filter(Boolean).join(', ')
+  // Debounced like CostLiveSummary: busy sessions flip counts every second or two, so the spoken text
+  // only updates once the figures have been stable for 3 s. The visible text stays immediate.
+  const target = statusSentence(active, waiting, error)
+  const [sentence, setSentence] = useState(target)
+  useEffect(() => {
+    const t = setTimeout(() => setSentence(target), 3000)
+    return () => clearTimeout(t)
+  }, [target])
   return (
     <span className="whitespace-nowrap">
       {/* Only the plain sentence is live; the visible parts stay outside it so the waiting button stays reachable. */}
@@ -324,8 +328,8 @@ function MobileTopBar({
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const closeMenu = useCallback(() => setMenuOpen(false), [])
-  const menuPopRef = useRef<HTMLDivElement>(null)
-  const menuNav = useMenuNav(menuPopRef, menuOpen, closeMenu)
+  const [menuEl, setMenuEl] = useState<HTMLDivElement | null>(null)
+  const menuNav = useMenuNav(menuEl, menuOpen, closeMenu)
   const shortScreen = menuOpen && typeof window !== 'undefined' && window.innerHeight < 500
   const menuBottom = menuOpen ? getBottomInset() : 0
   useClickOutside(menuRef, closeMenu)
@@ -390,17 +394,12 @@ function MobileTopBar({
 
         {menuOpen && (
           <div
-            ref={menuPopRef}
-            role="menu"
-            aria-label="Panels"
-            {...menuNav}
-            className={`absolute right-0 rounded gap-1 p-2 ${shortScreen ? 'grid' : 'flex flex-col'}`}
+            className="absolute right-0 rounded gap-1 p-2 flex flex-col"
             style={{
               top: '100%',
               marginTop: 4,
               minWidth: shortScreen ? 340 : 200,
-              // landscape phones: two columns, and never run across the control bar
-              ...(shortScreen ? { gridTemplateColumns: '1fr 1fr' } : null),
+              // landscape phones: wider, and never run across the control bar
               maxWidth: 'calc(100vw - 16px)',
               // short (landscape) screens: scroll the menu instead of running off the bottom
               maxHeight: `calc(100vh - var(--af-sheet-top) - ${menuBottom}px - 8px)`,
@@ -413,14 +412,23 @@ function MobileTopBar({
               boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
             }}
           >
-            <div className="flex items-center justify-between gap-3 px-1 py-1" style={{ color: COLORS.textMuted, gridColumn: '1 / -1' }}>
+            <div className="flex items-center justify-between gap-3 px-1 py-1" style={{ color: COLORS.textMuted }}>
               <ConnectionIndicator status={connectionStatus} />
               <span className="whitespace-nowrap">{agentCount} agents</span>
             </div>
-            <div className="px-1 pb-1" style={{ color: COLORS.textMuted, gridColumn: '1 / -1' }}>
+            <div className="px-1 pb-1" style={{ color: COLORS.textMuted }}>
               <StatusSummary summary={statusSummary} onSelectAgent={(id) => { onSelectAgent(id); closeMenu() }} />
             </div>
 
+            {/* Only the toggles are menu items; the status rows above stay outside the menu so the waiting link is reachable by Tab */}
+            <div
+              ref={setMenuEl}
+              role="menu"
+              aria-label="Panels"
+              {...menuNav}
+              className={`gap-1 ${shortScreen ? 'grid' : 'flex flex-col'}`}
+              style={shortScreen ? { gridTemplateColumns: '1fr 1fr' } : undefined}
+            >
             <MobileMenuToggle label="Files" active={showFileAttention} onClick={() => { onTogglePanel('files'); closeMenu() }} />
             <MobileMenuToggle label="Chat" active={showTranscript} onClick={() => { onTogglePanel('transcript'); closeMenu() }} />
             <MobileMenuToggle
@@ -432,6 +440,7 @@ function MobileTopBar({
             <MobileMenuToggle label="Timeline" active={showTimeline} onClick={() => { onToggleTimeline(); closeMenu() }} />
             <MobileMenuToggle label={finishedLabel('Show finished', finishedCount)} active={showFinished} onClick={() => { onToggleFinished(); closeMenu() }} />
             <MobileMenuToggle label={isMuted ? 'Unmute' : 'Mute'} active={!isMuted} onClick={() => { onToggleMute(); closeMenu() }} />
+            </div>
           </div>
         )}
       </div>
