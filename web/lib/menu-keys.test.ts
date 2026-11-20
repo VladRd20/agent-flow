@@ -29,3 +29,11 @@ test('shouldFlipUp', () => {
   assert.equal(shouldFlipUp(350, 80, 400), true)
   assert.equal(shouldFlipUp(50, 80, 100), false) // no room above either
 })
+
+test('placeMenuTop', async () => {
+  const { placeMenuTop } = await import('./menu-keys')
+  assert.equal(placeMenuTop(100, 80, 400), null)
+  assert.equal(placeMenuTop(350, 80, 400), 270) // flips above
+  assert.equal(placeMenuTop(200, 219, 320), 101) // fits neither side: pinned to the limit
+  assert.equal(placeMenuTop(10, 500, 320), 0) // taller than the viewport: top-aligned
+})
