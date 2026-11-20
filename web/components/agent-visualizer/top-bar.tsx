@@ -158,8 +158,9 @@ function StatusSummary({ summary, onSelectAgent }: {
     error > 0 ? `${error} error${error === 1 ? '' : 's'}` : null,
   ].filter(Boolean).join(', ')
   return (
-    <span role="status" aria-live="polite" aria-atomic="true" className="whitespace-nowrap">
-      <span className="sr-only">{sentence}</span>
+    <span className="whitespace-nowrap">
+      {/* Only the plain sentence is live; the visible parts stay outside it so the waiting button stays reachable. */}
+      <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">{sentence}</span>
       {!empty && (
         <span>
           {parts.map((p, i) => <span key={i}>{i > 0 && <span aria-hidden="true" style={{ opacity: 0.6 }}> · </span>}{p}</span>)}
