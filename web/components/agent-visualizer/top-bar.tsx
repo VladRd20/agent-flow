@@ -160,6 +160,11 @@ function StatusSummary({ summary, onSelectAgent }: {
   const [sentence, setSentence] = useState(target)
   const spoken = useRef({ waiting, error })
   useEffect(() => {
+    // Track drops too, so 1 → 0 → 1 within the debounce still counts as a new wait.
+    spoken.current = {
+      waiting: Math.min(spoken.current.waiting, waiting),
+      error: Math.min(spoken.current.error, error),
+    }
     const urgent = waiting > spoken.current.waiting || error > spoken.current.error
     const speak = () => { spoken.current = { waiting, error }; setSentence(target) }
     if (urgent) { speak(); return }

@@ -215,8 +215,13 @@ export function AgentCanvas({
   // second) is a debounced description, so screen readers aren't flooded while arrow-keying agents.
   const summaryId = useId()
   const [summary, setSummary] = useState(ariaLabel ?? '')
+  const summaryPendingSince = useRef<number | null>(null)
   useEffect(() => {
-    const t = setTimeout(() => setSummary(ariaLabel ?? ''), 3000)
+    // 3 s quiet debounce, but never staler than 10 s while figures keep streaming.
+    const now = Date.now()
+    if (summaryPendingSince.current === null) summaryPendingSince.current = now
+    const wait = Math.max(0, Math.min(3000, summaryPendingSince.current + 10_000 - now))
+    const t = setTimeout(() => { summaryPendingSince.current = null; setSummary(ariaLabel ?? '') }, wait)
     return () => clearTimeout(t)
   }, [ariaLabel])
   const lastMenuKeyRef = useRef(0)

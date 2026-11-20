@@ -23,7 +23,12 @@ export function useMenuNav(menuEl: HTMLElement | null, open: boolean, onClose: (
     const list = items(menuEl)
     setRoving(list, 0)
     list[0]?.focus()
-    return () => { if (prev && prev.isConnected) prev.focus() }
+    return () => {
+      // Tabbing out already moved focus to the next control: don't pull it back to the opener.
+      const moved = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+        && document.activeElement.isConnected && !menuEl.contains(document.activeElement)
+      if (!moved && prev && prev.isConnected) prev.focus()
+    }
   }, [open, menuEl])
 
   const onKeyDown = useCallback((e: React.KeyboardEvent) => {
