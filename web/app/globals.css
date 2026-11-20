@@ -270,6 +270,12 @@
   }
 }
 
+/* Fine-pointer short windows keep the bottom-left row (as before the UI pass): a column there
+   would run up under the desktop agent detail card. */
+@media (pointer: fine) and (max-height: 500px) {
+  .af-view-controls { flex-direction: row; }
+}
+
 /* Never let the page itself scroll or rubber-band; the app is a fixed canvas. */
 html, body {
   overscroll-behavior: none;

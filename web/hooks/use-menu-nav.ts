@@ -13,7 +13,7 @@ function setRoving(list: HTMLElement[], active: number) {
 
 /**
  * Menu behaviour for a `role="menu"` container (pass the element held in state, so it works when the menu mounts after the host component): focus the first item on open, restore the previously
- * focused element on close, roving tabindex, Arrow/Home/End, Tab closes (Escape is handled by the
+ * focused element on close, roving tabindex, Arrow/Home/End, Tab closes once focus leaves the popup (Escape is handled by the
  * caller's layered useEscapeKey). Spread the returned handlers on the menu element.
  */
 export function useMenuNav(menuEl: HTMLElement | null, open: boolean, onClose: () => void) {
@@ -35,7 +35,12 @@ export function useMenuNav(menuEl: HTMLElement | null, open: boolean, onClose: (
       setRoving(list, action.index)
       list[action.index]?.focus()
     } else if (action.type === 'close' && e.key === 'Tab') {
-      onClose()
+      // Let the browser move focus first; close only if it left the popup. A host can mark a wider
+      // popup with data-menu-popup (e.g. the mobile menu's status rows sit above the menu items).
+      const root = menuEl?.closest<HTMLElement>('[data-menu-popup]') ?? menuEl
+      setTimeout(() => {
+        if (root && !root.contains(document.activeElement)) onClose()
+      }, 0)
     }
   }, [menuEl, onClose])
 

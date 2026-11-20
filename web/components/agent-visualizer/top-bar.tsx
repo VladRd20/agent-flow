@@ -155,12 +155,17 @@ function StatusSummary({ summary, onSelectAgent }: {
   // Plain-text sentence for assistive tech; the live region stays mounted so changes are announced.
   // Debounced like CostLiveSummary: busy sessions flip counts every second or two, so the spoken text
   // only updates once the figures have been stable for 3 s. The visible text stays immediate.
+  // A new permission wait or error needs the user, so a rise in either is spoken at once.
   const target = statusSentence(active, waiting, error)
   const [sentence, setSentence] = useState(target)
+  const spoken = useRef({ waiting, error })
   useEffect(() => {
-    const t = setTimeout(() => setSentence(target), 3000)
+    const urgent = waiting > spoken.current.waiting || error > spoken.current.error
+    const speak = () => { spoken.current = { waiting, error }; setSentence(target) }
+    if (urgent) { speak(); return }
+    const t = setTimeout(speak, 3000)
     return () => clearTimeout(t)
-  }, [target])
+  }, [target, waiting, error])
   return (
     <span className="whitespace-nowrap">
       {/* Only the plain sentence is live; the visible parts stay outside it so the waiting button stays reachable. */}
@@ -394,6 +399,7 @@ function MobileTopBar({
 
         {menuOpen && (
           <div
+            data-menu-popup
             className="absolute right-0 rounded gap-1 p-2 flex flex-col"
             style={{
               top: '100%',

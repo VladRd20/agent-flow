@@ -230,7 +230,7 @@ export function AgentDetailCard({
       )}
 
       {/* Phone: messages live in this same sheet instead of a second stacked one */}
-      {showMessages && <AgentMessagesSection agentId={agent.id} conversation={conversation!} runtime={runtime} />}
+      {showMessages && <AgentMessagesSection key={agent.id} agentId={agent.id} conversation={conversation!} runtime={runtime} />}
     </GlassCard>
   )
 }

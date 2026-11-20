@@ -211,6 +211,14 @@ export function AgentCanvas({
   // detail card; Shift+F10 / ContextMenu opens the agent menu at the node. Escape stays global.
   const [announcement, setAnnouncement] = useState('')
   const keyHelpId = useId()
+  // The focused container keeps a static name; the live summary (tokens/cost change several times a
+  // second) is a debounced description, so screen readers aren't flooded while arrow-keying agents.
+  const summaryId = useId()
+  const [summary, setSummary] = useState(ariaLabel ?? '')
+  useEffect(() => {
+    const t = setTimeout(() => setSummary(ariaLabel ?? ''), 3000)
+    return () => clearTimeout(t)
+  }, [ariaLabel])
   const lastMenuKeyRef = useRef(0)
   const announce = useCallback((id: string) => {
     const a = drawPropsRef.current.liveAgents.get(id)
@@ -642,12 +650,12 @@ export function AgentCanvas({
       className="af-canvas-focus relative w-full h-full overflow-hidden"
       style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
       tabIndex={0}
-      // No role="application": it would hide the canvas summary from browse mode. A labelled group
-      // carries the live summary; the key help is the description.
+      // No role="application": it would hide the canvas summary from browse mode. A labelled group;
+      // the debounced summary and the key help are its description.
       role="group"
       aria-roledescription="agent graph"
-      aria-label={ariaLabel ?? 'Agent graph'}
-      aria-describedby={keyHelpId}
+      aria-label="Agent graph"
+      aria-describedby={`${summaryId} ${keyHelpId}`}
       onKeyDown={handleKeyDown}
       onContextMenu={handleContainerContextMenu}
     >
@@ -658,6 +666,7 @@ export function AgentCanvas({
         {...handlers}
         className="w-full h-full"
       />
+      <div id={summaryId} className="sr-only">{summary}</div>
       <div id={keyHelpId} className="sr-only">Arrow keys select agents, Enter opens details, Shift+F10 opens the agent menu.</div>
       <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
     </div>
