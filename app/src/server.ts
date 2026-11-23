@@ -11,6 +11,7 @@ import { createRelay } from '../../scripts/relay'
 import { createTelemetryClient } from '../../scripts/telemetry'
 import { serveStatic } from './static'
 import { isLoopbackHost, isAllowedRemoteHost } from '../../extension/src/request-guard'
+import { handleStats } from './stats-route'
 import { createAuthGate, isValidPasswordHash } from './auth'
 
 interface ServerOptions {
@@ -59,6 +60,11 @@ export async function startServer(options: ServerOptions) {
     }
 
     const pathname = (req.url || '/').split(/[?#]/, 1)[0]
+
+    // Widget feed: self-gated (loopback + token), so it runs before the password gate
+    if (pathname === '/stats' && (req.method === 'GET' || req.method === 'HEAD')) {
+      return handleStats(req, res, relay.getStats)
+    }
 
     if (authGate && authGate.handle(req, res, pathname)) return
 

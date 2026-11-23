@@ -30,6 +30,7 @@ import { classifyTranscriptLines } from '../extension/src/transcript-activity'
 import { pruneStaleDiscoveryFiles } from './discovery-prune'
 import { setLogLevel } from '../extension/src/logger'
 import type { TelemetryClient } from './telemetry'
+import { WidgetStatsTracker, type WidgetStats } from './widget-stats'
 
 const MAX_EVENT_BUFFER = 50000
 const MAX_BUFFERED_SESSIONS = 200
@@ -61,6 +62,8 @@ let sessionEventCount = 0
  *  Populated from `model_detected` events (emitted by both the Claude transcript
  *  parser and the Codex rollout parser). Read at session_end for telemetry. */
 const observedModels = new Set<string>()
+/** In-memory counters for the widget feed (GET /stats); counts only, never persisted. */
+const widgetStats = new WidgetStatsTracker()
 
 // agent-flow-app version. Inlined by esbuild at bundle time via `define`.
 // In dev (running from source via tsx), falls back to reading app/package.json.
@@ -131,6 +134,7 @@ function warnLimited(sessionId: string, what: string, err: unknown) {
  *  transcript watcher are never replayed, so their buffer is capped and expires (see UnwatchedTracker). */
 function broadcastEvent(event: AgentEvent, fromHook = false) {
   sessionEventCount++
+  widgetStats.observe(event)
   if (event.sessionId) event = { ...event, seq: seqAssigner.next(event.sessionId) }
   if (event.type === 'model_detected') {
     const m = (event.payload as { model?: unknown } | undefined)?.model
@@ -664,6 +668,8 @@ function removeDiscoveryFile() {
 export interface Relay {
   /** Handle an incoming SSE connection */
   handleSSE: (req: http.IncomingMessage, res: http.ServerResponse) => void
+  /** Counts-only snapshot for GET /stats */
+  getStats: () => WidgetStats
   /** Clean up all resources */
   dispose: () => void
 }
@@ -884,6 +890,8 @@ export async function createRelay(options: RelayOptions): Promise<Relay> {
         log(`[sse] Client connected (${sseClients.size} total)`)
       })
     },
+
+    getStats: () => widgetStats.snapshot(),
 
     dispose() {
       // Defense in depth — server.ts already guards cleanup(), but direct
