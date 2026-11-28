@@ -148,7 +148,7 @@ export function SessionTabs({
                 data-tab-id={ALL_SESSIONS_ID}
                 tabIndex={focusableId === ALL_SESSIONS_ID ? 0 : -1}
                 onClick={() => onSelectSession(ALL_SESSIONS_ID)}
-                className="af-hit af-min24 pl-1.5 py-0.5 pr-1.5 flex items-center gap-1 min-w-0 self-stretch"
+                className="af-hit af-min24 af-tap44 pl-1.5 py-0.5 pr-1.5 flex items-center gap-1 min-w-0 self-stretch"
                 style={{ whiteSpace: 'nowrap', color: 'inherit' }}
               >
                 <span
