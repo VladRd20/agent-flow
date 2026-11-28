@@ -56,6 +56,9 @@ importers:
       d3-force:
         specifier: ^3.0.0
         version: 3.0.0
+      geist:
+        specifier: ^1.9.2
+        version: 1.9.2(next@16.4.5(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@22.19.15)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))
       next:
         specifier: 16.4.5
         version: 16.4.5(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@22.19.15)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -1175,6 +1178,11 @@ packages:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
+
+  geist@1.9.2:
+    resolution: {integrity: sha512-UU1x2q5Khob0+i4csFvXk1Ki4DePdu7xISuXyEcj1tzQMg64oN7Kbuy4e5z5QhcUWbbvOMJNs3ZxYQqpsEMV3w==}
+    peerDependencies:
+      next: '>=13.2.0'
 
   gensync@1.0.0-beta.2:
     resolution: {integrity: sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg==}
@@ -2679,6 +2687,10 @@ snapshots:
 
   fsevents@2.3.3:
     optional: true
+
+  geist@1.9.2(next@16.4.5(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@22.19.15)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)):
+    dependencies:
+      next: 16.4.5(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@22.19.15)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
 
   gensync@1.0.0-beta.2: {}
 

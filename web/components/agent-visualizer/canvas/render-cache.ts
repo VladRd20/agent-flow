@@ -67,6 +67,9 @@ export function getAgentGlowSprite(
 const textWidthCache = new Map<string, number>()
 const TEXT_CACHE_MAX = 2000
 
+/** Drop cached text widths (e.g. after web fonts finish loading). */
+export function clearTextMeasureCache(): void { textWidthCache.clear() }
+
 export function measureTextCached(ctx: CanvasRenderingContext2D, text: string): number {
   const key = ctx.font + '|' + text
   let w = textWidthCache.get(key)

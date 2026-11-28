@@ -79,6 +79,9 @@ export const COLORS = {
   liveResumeBg: 'rgba(255, 68, 68, 0.15)',
   liveResumeBorder: 'rgba(255, 68, 68, 0.35)',
 
+  // File-attention heat: hottest files are bright warm-white, never error red
+  heatHot: '#fff0b3',
+
   // Discovery type colors
   discoveryFile: '#66ccff',
   discoveryPattern: '#cc88ff',

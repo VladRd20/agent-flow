@@ -40,6 +40,9 @@ import { ALL_SESSIONS_ID } from "@/lib/all-sessions"
 import { useEmptyOverlayVisible } from '@/hooks/use-empty-overlay'
 import { useOfflineVisible } from "@/hooks/use-offline-visible"
 import { summarizeAgentStates } from "@/lib/agent-status-summary"
+import { waitingSessionIdsOf } from "@/lib/session-nav"
+import { useAttentionBadge } from "@/hooks/use-attention-badge"
+import { useFontsReady } from "@/hooks/use-fonts-ready"
 import { createTimelineCache, mergeTimelineEvents, type TimelineCache } from "@/lib/timeline-merge"
 
 const SHOW_FINISHED_KEY = "agent-flow:show-finished"
@@ -115,6 +118,13 @@ export function AgentVisualizer() {
 
   // liveAgents is already scoped to the selected session ("All" merges every session)
   const statusSummary = useMemo(() => summarizeAgentStates(liveAgents), [liveAgents])
+  // Sessions with an agent waiting for permission (All view: by agent.sessionId; single view: the selected tab)
+  useAttentionBadge(statusSummary.waiting)
+  useFontsReady()
+  const waitingSessionIds = useMemo(
+    () => waitingSessionIdsOf(liveAgents, bridge.selectedSessionId, ALL_SESSIONS_ID),
+    [liveAgents, bridge.selectedSessionId],
+  )
 
   const selection = useSelectionState({ agents, toolCalls, discoveries })
   // Arrow-key selection on the canvas keeps focus on the canvas (the detail card must not take it);
@@ -333,9 +343,14 @@ export function AgentVisualizer() {
   }, [isMobile, panelSheetOpen, clearSelectedAgent])
 
   const [viewCommand, setViewCommand] = useState<ViewCommand | null>(null)
-  const sendViewCommand = useCallback((kind: ViewCommand['kind']) => {
-    setViewCommand(prev => ({ seq: (prev?.seq ?? 0) + 1, kind }))
+  const sendViewCommand = useCallback((kind: ViewCommand['kind'], agentId?: string) => {
+    setViewCommand(prev => ({ seq: (prev?.seq ?? 0) + 1, kind, agentId }))
   }, [])
+  // Top-bar waiting jump: select the agent and centre the camera on it
+  const jumpToAgent = useCallback((id: string) => {
+    selection.handleAgentClick(id)
+    sendViewCommand('focusAgent', id)
+  }, [selection, sendViewCommand])
   const selectedConversation = selection.selectedAgentId ? (conversations.get(selection.selectedAgentId) || []) : []
 
   // Session runtime — drives the assistant label (CLAUDE vs CODEX) in transcript panels
@@ -604,7 +619,8 @@ export function AgentVisualizer() {
         connectionStatus={bridge.connectionStatus}
         agentCount={liveAgents.size}
         statusSummary={statusSummary}
-        onSelectAgent={selection.handleAgentClick}
+        onSelectAgent={jumpToAgent}
+        waitingSessionIds={waitingSessionIds}
         finishedCount={finishedCount}
         showFinished={showFinished}
         onToggleFinished={toggleShowFinished}

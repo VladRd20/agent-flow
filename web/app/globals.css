@@ -74,6 +74,22 @@
   --sidebar-ring: oklch(0.439 0 0);
 }
 
+/* design p1 A8: self-hosted Geist (SIL OFL 1.1, npm "geist"); inlined by Vite so the single-file bundle and the VS Code webview need no extra requests */
+@font-face {
+  font-family: 'Geist';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2') format('woff2');
+}
+
 @theme inline {
   --font-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
@@ -528,6 +544,8 @@ html[data-af-menu-open] .af-feed-pill {
 }
 @media (pointer: coarse) {
   .af-row44 { min-height: 44px; }
+  /* design p1 A9: small chrome buttons (tab close, panel close, Review...) get a real 44px box on touch */
+  .af-tap44 { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 }
 .af-live-pulse {
   box-shadow: 0 0 8px var(--af-live-dot), 0 0 16px rgba(102, 255, 170, 0.3);

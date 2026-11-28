@@ -279,6 +279,8 @@ function MessageFeedPanelImpl({
       <div
         className={`glass-card flex flex-col ${isMobile ? 'af-mh-feed' : ''}`}
         style={{
+          // A7: near-opaque so canvas text never bleeds through the phone sheet
+          background: isMobile ? 'rgba(8, 12, 24, 0.97)' : undefined,
           width: isMobile ? '100%' : 320,
           maxHeight: isMobile ? undefined : 420,
         }}
@@ -293,7 +295,7 @@ function MessageFeedPanelImpl({
             aria-expanded={true}
             aria-label="Collapse messages"
             onClick={() => setExpanded(false)}
-            className="af-hit text-[length:var(--af-fs-meta)] px-2 py-1 transition-colors"
+            className="af-hit af-tap44 text-[length:var(--af-fs-meta)] px-2 py-1 transition-colors"
             style={{ color: COLORS.textMuted }}
           >
             ▴

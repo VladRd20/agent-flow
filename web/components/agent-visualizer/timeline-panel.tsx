@@ -268,7 +268,7 @@ function TimelinePanelImpl({ visible, timelineEntries, clock, onClose }: Timelin
       mobileWidth="100%"
       mobileStyle={{ maxWidth: '100%' }}
     >
-      <div className={`glass-card relative ${isMobile ? 'af-sheet' : ''}`} style={isMobile ? { borderRadius: '12px 12px 0 0' } : undefined}>
+      <div className={`glass-card relative ${isMobile ? 'af-sheet' : ''}`} style={isMobile ? { borderRadius: '12px 12px 0 0' } : { background: 'rgba(8, 12, 24, 0.96)' }}>
         <PanelHeader onClose={onClose}>
           <span className="text-[length:var(--af-fs-title)] font-mono tracking-wider" style={{ color: COLORS.textPrimary }}>
             EXECUTION TIMELINE

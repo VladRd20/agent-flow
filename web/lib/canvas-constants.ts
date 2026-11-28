@@ -503,7 +503,7 @@ export const HIT_DETECTION = {
 // ─── Typography ─────────────────────────────────────────────────────────────
 
 /** Single monospace font stack for all canvas text. */
-export const FONT_STACK = "ui-monospace, 'SF Mono', 'Geist Mono', Menlo, Consolas, monospace"
+export const FONT_STACK = "'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
 
 export const FONT = {
   /** CSS font shorthand for canvas: FONT.mono(11) -> "11px ui-monospace, ..." */
