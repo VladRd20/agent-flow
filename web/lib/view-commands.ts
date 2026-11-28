@@ -3,7 +3,9 @@ import type { Agent } from '@/lib/agent-types'
 /** One-shot camera command sent from the on-screen view controls to the canvas. `seq` makes repeats distinct. */
 export interface ViewCommand {
   seq: number
-  kind: 'zoomIn' | 'zoomOut' | 'focusNextRunning'
+  kind: 'zoomIn' | 'zoomOut' | 'focusNextRunning' | 'focusAgent'
+  /** Target of a 'focusAgent' command */
+  agentId?: string
 }
 
 export const ZOOM_STEP = 1.3

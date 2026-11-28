@@ -200,6 +200,8 @@ export interface TopBarProps {
   sessions: SessionInfo[]
   selectedSessionId: string | null
   sessionsWithActivity: Set<string>
+  /** Sessions with an agent waiting for permission */
+  waitingSessionIds: Set<string>
   onSelectSession: (id: string) => void
   onCloseSession: (id: string) => void
   // Connection
@@ -242,7 +244,7 @@ export const TopBar = memo(function TopBar(props: TopBarProps) {
 // ─── Desktop Top Bar ────────────────────────────────────────────
 
 function DesktopTopBar({
-  sessions, selectedSessionId, sessionsWithActivity,
+  sessions, selectedSessionId, sessionsWithActivity, waitingSessionIds,
   onSelectSession, onCloseSession,
   connectionStatus,
   agentCount, statusSummary, onSelectAgent, finishedCount, showFinished, onToggleFinished, totalTokens, totalCost,
@@ -264,6 +266,7 @@ function DesktopTopBar({
             sessions={sessions}
             selectedSessionId={selectedSessionId}
             sessionsWithActivity={sessionsWithActivity}
+            waitingSessionIds={waitingSessionIds}
             onSelectSession={onSelectSession}
             onCloseSession={onCloseSession}
           />
@@ -328,7 +331,7 @@ function DesktopTopBar({
 // never overflows a narrow viewport. Session tabs stay inline/scrollable.
 
 function MobileTopBar({
-  sessions, selectedSessionId, sessionsWithActivity,
+  sessions, selectedSessionId, sessionsWithActivity, waitingSessionIds,
   onSelectSession, onCloseSession,
   connectionStatus,
   agentCount, statusSummary, onSelectAgent, finishedCount, showFinished, onToggleFinished, totalTokens, totalCost,
@@ -372,6 +375,7 @@ function MobileTopBar({
             sessions={sessions}
             selectedSessionId={selectedSessionId}
             sessionsWithActivity={sessionsWithActivity}
+            waitingSessionIds={waitingSessionIds}
             onSelectSession={onSelectSession}
             onCloseSession={onCloseSession}
           />
@@ -383,11 +387,32 @@ function MobileTopBar({
         <CostLiveSummary cost={totalCost} tokens={totalTokens} />
         <OfflinePill status={connectionStatus} />
         <ConnectionDot status={connectionStatus} />
+        {statusSummary.waiting > 0 && statusSummary.firstWaitingId && (
+          <button
+            type="button"
+            onClick={() => onSelectAgent(statusSummary.firstWaitingId as string)}
+            aria-label={`${statusSummary.waiting} ${statusSummary.waiting === 1 ? 'agent needs' : 'agents need'} permission. Select the first one`}
+            title="Select the first agent that needs permission"
+            className="flex-shrink-0 flex items-center justify-center rounded font-semibold whitespace-nowrap"
+            style={{
+              minWidth: 44,
+              height: 44,
+              padding: '0 8px',
+              fontSize: 14,
+              color: COLORS.waiting_permission,
+              background: `${COLORS.waiting_permission}22`,
+              border: `1px solid ${COLORS.waiting_permission}99`,
+            }}
+          >
+            <span aria-hidden="true">⚠ {statusSummary.waiting}</span>
+          </button>
+        )}
+        <span className="relative flex-shrink-0">
         <button
           type="button"
           onClick={() => setMenuOpen(o => !o)}
           className="flex items-center justify-center rounded"
-          aria-label="Menu"
+          aria-label={statusSummary.waiting > 0 ? `Menu, ${statusSummary.waiting} waiting for permission` : 'Menu'}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           style={{
@@ -401,6 +426,19 @@ function MobileTopBar({
         >
           ☰
         </button>
+        {statusSummary.waiting > 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute flex items-center justify-center rounded-full font-semibold pointer-events-none"
+            style={{
+              top: -5, right: -5, minWidth: 16, height: 16, padding: '0 4px', fontSize: 11, lineHeight: 1,
+              color: '#1a0c04', background: COLORS.waiting_permission, border: '1px solid #0a0f1c',
+            }}
+          >
+            {statusSummary.waiting}
+          </span>
+        )}
+        </span>
 
         {menuOpen && (
           <div

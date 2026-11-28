@@ -34,7 +34,7 @@ export function CloseButton({ onClick, className = '', label = 'Close' }: CloseB
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`af-hit transition-colors ${isMobile ? 'min-w-11 min-h-11 flex items-center justify-center text-sm' : 'af-min24 text-xs px-1.5 py-0.5'} ${className}`}
+      className={`af-hit af-tap44 transition-colors ${isMobile ? 'min-w-11 min-h-11 flex items-center justify-center text-sm' : 'af-min24 text-xs px-1.5 py-0.5'} ${className}`}
       style={{ color: COLORS.textMuted }}
     >
       ✕

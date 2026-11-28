@@ -5,7 +5,7 @@ import { COLORS } from '@/lib/colors'
 import type { SessionInfo } from '@/lib/vscode-bridge'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { ALL_SESSIONS_ID } from '@/lib/all-sessions'
-import { allTabLabel, nextRunningSessionId, sessionCounts } from '@/lib/session-nav'
+import { allTabLabel, nextRunningSessionId, nextWaitingSessionId, sessionCounts } from '@/lib/session-nav'
 import { decideFade, decideOverflow, type TabFade } from '@/lib/tab-overflow'
 
 const COARSE_QUERY = '(pointer: coarse)'
@@ -25,6 +25,7 @@ interface SessionTabsProps {
   sessions: SessionInfo[]
   selectedSessionId: string | null
   sessionsWithActivity: Set<string>
+  waitingSessionIds: Set<string>
   onSelectSession: (id: string) => void
   onCloseSession: (id: string) => void
 }
@@ -33,6 +34,7 @@ export function SessionTabs({
   sessions,
   selectedSessionId,
   sessionsWithActivity,
+  waitingSessionIds,
   onSelectSession,
   onCloseSession,
 }: SessionTabsProps) {
@@ -106,6 +108,8 @@ export function SessionTabs({
 
   const { live: liveCount, total: totalCount } = sessionCounts(sessions)
   const nextRunningId = nextRunningSessionId(sessions, selectedSessionId)
+  const nextWaitingId = nextWaitingSessionId(sessions, waitingSessionIds, selectedSessionId)
+  const anyWaiting = waitingSessionIds.size > 0
 
   const fadeClass = fade === 'none' ? '' : `af-fade-${fade}`
 
@@ -125,15 +129,15 @@ export function SessionTabs({
         {sessions.length > 0 && (() => {
           const isSelected = selectedSessionId === ALL_SESSIONS_ID
           const anyActive = sessions.some(x => x.status === 'active')
+          const allWaiting = anyWaiting
           return (
             <div
               ref={(el) => setTabRef(ALL_SESSIONS_ID, el)}
-              className="group snap-start rounded transition-all flex items-center flex-shrink-0 min-h-6 af-row44"
+              className={`group snap-start rounded transition-all flex items-center flex-shrink-0 af-row44 ${isMobile ? 'min-h-8' : 'min-h-6'}`}
               style={{
                 background: isSelected ? COLORS.tabSelectedBg : COLORS.tabInactiveBg,
                 border: `1px solid ${isSelected ? COLORS.tabSelectedBorder : COLORS.tabInactiveBorder}`,
                 color: isSelected ? COLORS.holoBright : COLORS.textMuted,
-                minHeight: isMobile ? 32 : undefined,
               }}
             >
               <button
@@ -151,10 +155,10 @@ export function SessionTabs({
                   className="inline-block w-1.5 h-1.5 rounded-full flex-shrink-0"
                   aria-hidden="true"
                   style={{
-                    background: anyActive ? COLORS.complete : 'transparent',
-                    border: anyActive ? 'none' : `1px solid ${COLORS.holoBase}99`,
+                    background: allWaiting ? COLORS.waiting_permission : anyActive ? COLORS.complete : 'transparent',
+                    border: anyActive || allWaiting ? 'none' : `1px solid ${COLORS.holoBase}99`,
                     boxSizing: 'border-box',
-                    boxShadow: anyActive ? `0 0 4px ${COLORS.complete}` : 'none',
+                    boxShadow: allWaiting ? `0 0 4px ${COLORS.waiting_permission}` : anyActive ? `0 0 4px ${COLORS.complete}` : 'none',
                   }}
                 />
                 <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" className="flex-shrink-0">
@@ -175,6 +179,7 @@ export function SessionTabs({
           const hasActivity = sessionsWithActivity.has(session.id)
           // Green dot: session is active, OR has unseen background activity
           const showGreen = isActive || hasActivity
+          const isWaiting = waitingSessionIds.has(session.id)
           // Close is hover-revealed on desktop; touch has no hover, so show it on the selected tab
           const closeVisibility = isMobile
             ? (isSelected ? 'opacity-80' : 'hidden')
@@ -184,19 +189,18 @@ export function SessionTabs({
             <div
               key={session.id}
               ref={(el) => setTabRef(session.id, el)}
-              className={`group snap-start rounded transition-all flex items-center flex-shrink-0 min-h-6 af-row44 ${isMobile ? 'min-w-28' : ''}`}
+              className={`group snap-start rounded transition-all flex items-center flex-shrink-0 af-row44 ${isMobile ? 'min-h-8 min-w-28' : 'min-h-6'}`}
               style={{
                 background: isSelected ? COLORS.tabSelectedBg : COLORS.tabInactiveBg,
                 border: `1px solid ${isSelected ? COLORS.tabSelectedBorder : COLORS.tabInactiveBorder}`,
                 color: isSelected ? COLORS.holoBright : COLORS.textMuted,
-                minHeight: isMobile ? 32 : undefined,
               }}
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
-                aria-label={`${session.label}, ${isActive ? 'running' : hasActivity ? 'new activity' : 'idle'}`}
+                aria-label={`${session.label}, ${isWaiting ? 'needs permission' : isActive ? 'running' : hasActivity ? 'new activity' : 'idle'}`}
                 data-tab-id={session.id}
                 title={session.label}
                 tabIndex={focusableId === session.id ? 0 : -1}
@@ -209,10 +213,10 @@ export function SessionTabs({
                   aria-hidden="true"
                   style={{
                     // Filled dot = running / new activity; hollow ring = idle (not colour alone)
-                    background: showGreen ? COLORS.complete : 'transparent',
-                    border: showGreen ? 'none' : `1px solid ${COLORS.holoBase}99`,
+                    background: isWaiting ? COLORS.waiting_permission : showGreen ? COLORS.complete : 'transparent',
+                    border: showGreen || isWaiting ? 'none' : `1px solid ${COLORS.holoBase}99`,
                     boxSizing: 'border-box',
-                    boxShadow: showGreen ? `0 0 4px ${COLORS.complete}` : 'none',
+                    boxShadow: isWaiting ? `0 0 4px ${COLORS.waiting_permission}` : showGreen ? `0 0 4px ${COLORS.complete}` : 'none',
                     animation: hasActivity && !isSelected ? 'pulse 1.5s infinite' : 'none',
                   }}
                 />
@@ -222,7 +226,7 @@ export function SessionTabs({
                 type="button"
                 aria-label={`Close session ${session.label}`}
                 tabIndex={coarse && !isSelected ? -1 : 0}
-                className={`af-hit af-min24 pr-1.5 pl-0.5 self-stretch transition-opacity ${closeVisibility}`}
+                className={`af-hit af-min24 af-tap44 pr-1.5 pl-0.5 self-stretch transition-opacity ${closeVisibility}`}
                 style={{ color: COLORS.tabClose, fontSize: isMobile ? 11 : 10, lineHeight: '10px' }}
                 onClick={(e) => {
                   e.stopPropagation()
@@ -235,23 +239,28 @@ export function SessionTabs({
           )
         })}
       </div>
-      {(isMobile || overflow) && nextRunningId && (
-        <button
-          type="button"
-          onClick={() => onSelectSession(nextRunningId)}
-          aria-label="Jump to next running session"
-          className="af-hit af-row44 snap-start flex-shrink-0 rounded px-2 py-0.5 flex items-center gap-1"
-          style={{
-            whiteSpace: 'nowrap',
-            minHeight: 32,
-            background: COLORS.tabInactiveBg,
-            border: `1px solid ${COLORS.tabSelectedBorder}`,
-            color: COLORS.complete,
-          }}
-        >
-          <span aria-hidden="true">Next running ▸</span>
-        </button>
-      )}
+      {(isMobile || overflow) && (nextWaitingId || nextRunningId) && (() => {
+        // A waiting session outranks a merely running one: the chip then jumps to it
+        const waitingChip = nextWaitingId !== null
+        const target = (nextWaitingId ?? nextRunningId) as string
+        const color = waitingChip ? COLORS.waiting_permission : COLORS.complete
+        return (
+          <button
+            type="button"
+            onClick={() => onSelectSession(target)}
+            aria-label={waitingChip ? 'Jump to next session waiting for permission' : 'Jump to next running session'}
+            className="af-hit af-row44 snap-start flex-shrink-0 rounded px-2 py-0.5 flex items-center gap-1 min-h-8"
+            style={{
+              whiteSpace: 'nowrap',
+              background: waitingChip ? `${color}1f` : COLORS.tabInactiveBg,
+              border: `1px solid ${waitingChip ? color + '99' : COLORS.tabSelectedBorder}`,
+              color,
+            }}
+          >
+            <span aria-hidden="true">{waitingChip ? 'Next waiting ▸' : 'Next running ▸'}</span>
+          </button>
+        )
+      })()}
       </div>
     </div>
   )

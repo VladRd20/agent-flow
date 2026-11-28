@@ -51,7 +51,7 @@ export function FileAttentionPanel({ visible, fileAttention, onClose, onOpenFile
           )}
           {files.map((file) => {
             const heatRatio = file.totalTokens / maxTokens
-            const heatColor = heatRatio > 0.7 ? COLORS.error :
+            const heatColor = heatRatio > 0.7 ? COLORS.heatHot :
               heatRatio > 0.4 ? COLORS.tool :
                 COLORS.holoBase
             const canOpen = onOpenFile && file.path.startsWith('/')

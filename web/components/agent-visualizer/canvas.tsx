@@ -199,7 +199,11 @@ export function AgentCanvas({
     if (!viewCommand) return
     if (viewCommand.kind === 'zoomIn') zoomBy(ZOOM_STEP)
     else if (viewCommand.kind === 'zoomOut') zoomBy(1 / ZOOM_STEP)
-    else {
+    else if (viewCommand.kind === 'focusAgent') {
+      // A selection change re-engages auto-fit; pan on the next frame, after it ran
+      const id = viewCommand.agentId
+      if (id) requestAnimationFrame(() => { lastFocusedRef.current = id; focusAgent(id); wakeFrames() })
+    } else {
       const id = nextRunningAgentId(drawPropsRef.current.liveAgents, lastFocusedRef.current)
       if (id) { lastFocusedRef.current = id; focusAgent(id) }
     }

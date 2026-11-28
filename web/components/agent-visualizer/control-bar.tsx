@@ -199,7 +199,7 @@ function LiveControlBar({
           type="button"
           aria-label="Enter review mode"
           onClick={onEnterReview}
-          className={`af-hit px-2.5 py-1 rounded text-[10px] font-mono transition-all hover:scale-105 ${isMobile ? 'min-h-11' : ''}`}
+          className={`af-hit af-tap44 px-2.5 py-1 rounded text-[10px] font-mono transition-all hover:scale-105 ${isMobile ? 'min-h-11' : ''}`}
           style={{
             background: COLORS.holoBg10,
             border: `1px solid ${COLORS.reviewBtnBorder}`,
