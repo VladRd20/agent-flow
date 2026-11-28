@@ -339,6 +339,8 @@ export function useVSCodeBridge(): BridgeHookResult {
         sessionEventsRef.current.clear()
         seqTrackerRef.current.clear()
         setSessionsWithActivity(new Set())
+        waitingRef.current.clear()
+        setWaitingBySession(new Map())
         dismissedSessionsRef.current.clear()
         return
       }
@@ -352,6 +354,7 @@ export function useVSCodeBridge(): BridgeHookResult {
           if (!listed.has(id) && id !== selectedSessionIdRef.current) {
             sessionEventsRef.current.delete(id)
             seqTrackerRef.current.forget(id)
+            if (waitingRef.current.delete(id)) setWaitingBySession(waitingCounts(waitingRef.current))
           }
         }
         // Auto-select: prefer active sessions, then most recently active.
@@ -492,6 +495,7 @@ export function useVSCodeBridge(): BridgeHookResult {
     const prevSessions = sessionsRef.current
     const session = prevSessions.find(s => s.id === sessionId)
     if (session) { dismissedSessionsRef.current.set(sessionId, session) }
+    if (waitingRef.current.delete(sessionId)) setWaitingBySession(waitingCounts(waitingRef.current))
     sessionsRef.current = prevSessions.filter(s => s.id !== sessionId)
     setSessions(sessionsRef.current)
     setSessionsWithActivity(prev => {

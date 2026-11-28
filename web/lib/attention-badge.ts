@@ -21,6 +21,14 @@ function iconLink(): HTMLLinkElement {
   return link
 }
 
+/** PNG type only for the generated PNG; the untouched SVG fallback keeps its own type. */
+function setIconHref(link: HTMLLinkElement, href: string): void {
+  if (href.startsWith('data:image/png')) link.type = 'image/png'
+  else if (baseIconType) link.type = baseIconType
+  else link.removeAttribute('type')
+  link.href = href
+}
+
 /** Draws the original favicon (when loadable) plus an orange dot into a 64px data URI. */
 function buildDotIcon(orig: string | null, color: string): Promise<string> {
   return new Promise((resolve) => {
@@ -53,10 +61,10 @@ export function applyAttentionBadge(waiting: number, color: string): void {
   if (baseIconHref === null) { baseIconHref = link.getAttribute('href') ?? ''; baseIconType = link.getAttribute('type') }
   if (waiting > 0) {
     document.title = attentionTitle(baseTitle, waiting)
-    if (dotIconHref) { link.type = 'image/png'; link.href = dotIconHref; return }
+    if (dotIconHref) { setIconHref(link, dotIconHref); return }
     void buildDotIcon(baseIconHref || null, color).then((href) => {
       dotIconHref = href
-      if (waitingNow > 0 && href) { const l = iconLink(); l.type = 'image/png'; l.href = href }
+      if (waitingNow > 0 && href) { const l = iconLink(); setIconHref(l, href) }
     })
   } else {
     document.title = baseTitle

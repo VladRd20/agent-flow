@@ -127,17 +127,19 @@ export function AgentVisualizer() {
     const ids = waitingSessionIdsOf(liveAgents, bridge.selectedSessionId, ALL_SESSIONS_ID)
     // Sessions that are not being simulated (other tabs in a single-session view) come from the raw event stream
     if (bridge.selectedSessionId !== ALL_SESSIONS_ID) {
-      for (const id of bridge.waitingBySession.keys()) if (id !== bridge.selectedSessionId) ids.add(id)
+      const listed = new Set(bridge.sessions.map(s => s.id))
+      for (const id of bridge.waitingBySession.keys()) if (id !== bridge.selectedSessionId && listed.has(id)) ids.add(id)
     }
     return ids
-  }, [liveAgents, bridge.selectedSessionId, bridge.waitingBySession])
+  }, [liveAgents, bridge.selectedSessionId, bridge.waitingBySession, bridge.sessions])
   // Top-bar summary: simulated agents plus waits in other (unsimulated) sessions
   const topSummary = useMemo(() => {
     if (bridge.selectedSessionId === ALL_SESSIONS_ID) return statusSummary
     let other = 0
     let firstOther: string | null = null
+    const listed = new Set(bridge.sessions.map(s => s.id))
     for (const [id, n] of bridge.waitingBySession) {
-      if (id === bridge.selectedSessionId) continue
+      if (id === bridge.selectedSessionId || !listed.has(id)) continue
       other += n
       if (!firstOther) firstOther = id
     }
@@ -147,7 +149,7 @@ export function AgentVisualizer() {
       waiting: statusSummary.waiting + other,
       firstWaitingId: statusSummary.firstWaitingId ?? (OTHER_SESSION_PREFIX + firstOther),
     }
-  }, [statusSummary, bridge.selectedSessionId, bridge.waitingBySession])
+  }, [statusSummary, bridge.selectedSessionId, bridge.waitingBySession, bridge.sessions])
   useAttentionBadge(topSummary.waiting)
 
   const selection = useSelectionState({ agents, toolCalls, discoveries })
