@@ -20,13 +20,13 @@ export const COLORS = {
   holoHot: '#ffffff',
 
   // Agent States
-  idle: '#66ccff',
+  idle: '#6a86a6', // cooler grey-blue, distinct from thinking (design p1 A1; every state pair deltaE >= 15)
   thinking: '#66ccff',
   tool_calling: '#ffbb44',
   complete: '#66ffaa',
   error: '#ff5566',
-  paused: '#888899',
-  waiting_permission: '#ffaa33',
+  paused: '#b0aac0',
+  waiting_permission: '#ff7a3d', // unique orange, distinct from tool amber #ffbb44
 
   // Edge/Particle Colors
   dispatch: '#cc88ff',

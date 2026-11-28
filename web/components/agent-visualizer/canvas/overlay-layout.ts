@@ -1,5 +1,6 @@
 import { Agent, ToolCallNode, MessageBubble, NODE } from '@/lib/agent-types'
-import { contextSegments, getAgentGroupColor } from '@/lib/colors'
+import { contextSegments, getAgentGroupColor, getStateColor } from '@/lib/colors'
+import { STATE_LABEL } from '@/lib/state-labels'
 import {
   FONT, LABEL_STACK, OVERLAY_VIEWPORT_MARGIN, BUBBLE_ANCHOR_GAP, BUBBLE_MAX_W, BUBBLE_MAX_LINES,
   TOOL_MAX_CARD_W, CONTEXT_RING, AGENT_DRAW, screenFontPx,
@@ -73,6 +74,9 @@ export interface LabelPlan {
   /** Display model name ("Opus 5.5") under the name, in the model-family color; null when unknown */
   modelText: string | null
   modelColor: string
+  /** Human state word ("Thinking", "Needs permission") on the plate second line; always set */
+  stateText: string
+  stateColor: string
   tokenText: string | null
   bar: BarLayout | null
   over: boolean
@@ -214,6 +218,7 @@ function ringExtra(agent: Agent): number {
 
 /** Gap (screen px) between the name and the model line in a label stack. */
 export const MODEL_LINE_GAP = 1
+export const MODEL_SEP = ' \u00b7 '
 
 function tokenLine(ctx: CanvasRenderingContext2D, agent: Agent, maxW: number): string {
   const ratio = usageRatio(agent.tokensUsed, agent.tokensMax)
@@ -267,6 +272,9 @@ export function beginOverlayFrame(input: OverlayInput): OverlayFrame {
     forced: boolean; footprint: number
   }
   const entries: Entry[] = []
+  const modelSet = new Set<string>()
+  for (const a of agents.values()) if (a.model && a.opacity >= 0.05) modelSet.add(a.model)
+  const mixedModels = modelSet.size > 1
 
   // 1. Node footprints are hard obstacles for every overlay item.
   for (const [id, agent] of agents) {
@@ -305,14 +313,20 @@ export function beginOverlayFrame(input: OverlayInput): OverlayFrame {
     ctx.font = captionFont
     const tokenText = hasTokens ? tokenLine(ctx, agent, LABEL_STACK.maxWidth) : null
     const tokW = tokenText ? measureTextCached(ctx, tokenText) : 0
-    const modelText = agent.model ? truncateText(ctx, formatModelName(agent.model), LABEL_STACK.maxWidth) : null
-    const modelW = modelText ? measureTextCached(ctx, modelText) : 0
+    // Second line = state word (readable without animation). The model name is appended only when
+    // agents run different models; when every node shares one model it would just repeat.
+    const stateText = STATE_LABEL[agent.state]
+    const stateLeadW = measureTextCached(ctx, stateText + MODEL_SEP)
+    const modelText = agent.model && mixedModels
+      ? truncateText(ctx, formatModelName(agent.model), Math.max(24, LABEL_STACK.maxWidth - stateLeadW))
+      : null
+    const modelW = modelText ? stateLeadW + measureTextCached(ctx, modelText) : measureTextCached(ctx, stateText)
     const columnW = Math.min(stackMax, Math.max(LABEL_STACK.minWidth * (hasTokens ? 1 : 0), nameW, tokW, modelW))
 
     const nameH = Math.ceil(labelPx * 1.25)
     const tokH = Math.ceil(captionPx * 1.25)
     // The model line sits under the name in both full and compact modes.
-    const modelH = modelText ? MODEL_LINE_GAP + tokH : 0
+    const modelH = MODEL_LINE_GAP + tokH
     const fullH = LABEL_STACK.padY * 2 + nameH + modelH + (hasTokens ? LABEL_STACK.innerGap + LABEL_STACK.barHeight + LABEL_STACK.innerGap + tokH : 0)
     const compactColumnW = Math.min(stackMax, Math.max(nameW, modelW))
     const compactW = compactColumnW + LABEL_STACK.padX * 2
@@ -352,7 +366,7 @@ export function beginOverlayFrame(input: OverlayInput): OverlayFrame {
       : null
     labels.set(id, {
       id, r: e.r, sx: e.sx, sy: e.sy, mode: effMode, rect, columnW: effColumnW,
-      name: nameFull, modelText, modelColor: getAgentGroupColor(agent),
+      name: nameFull, modelText, modelColor: getAgentGroupColor(agent), stateText, stateColor: getStateColor(agent.state),
       tokenText: effMode === 'full' ? tokenText : null, bar,
       over: usageRatio(agent.tokensUsed, agent.tokensMax) > 1,
       alpha: fade.alpha, shown,

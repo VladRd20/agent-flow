@@ -232,7 +232,7 @@ export function drawStatusGlyph(
   ctx.lineJoin = 'round'
   if (status === 'running') {
     const pulse = 0.5 + 0.5 * Math.sin(now / 350)
-    ctx.fillStyle = COLORS.idle
+    ctx.fillStyle = COLORS.holoBase
     ctx.globalAlpha = 0.2 + 0.25 * pulse
     ctx.beginPath()
     ctx.arc(cx, cy, size * (0.8 + 0.2 * pulse), 0, Math.PI * 2)

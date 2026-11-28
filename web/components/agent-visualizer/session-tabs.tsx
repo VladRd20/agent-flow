@@ -152,7 +152,7 @@ export function SessionTabs({
                   aria-hidden="true"
                   style={{
                     background: anyActive ? COLORS.complete : 'transparent',
-                    border: anyActive ? 'none' : `1px solid ${COLORS.idle}99`,
+                    border: anyActive ? 'none' : `1px solid ${COLORS.holoBase}99`,
                     boxSizing: 'border-box',
                     boxShadow: anyActive ? `0 0 4px ${COLORS.complete}` : 'none',
                   }}
@@ -210,7 +210,7 @@ export function SessionTabs({
                   style={{
                     // Filled dot = running / new activity; hollow ring = idle (not colour alone)
                     background: showGreen ? COLORS.complete : 'transparent',
-                    border: showGreen ? 'none' : `1px solid ${COLORS.idle}99`,
+                    border: showGreen ? 'none' : `1px solid ${COLORS.holoBase}99`,
                     boxSizing: 'border-box',
                     boxShadow: showGreen ? `0 0 4px ${COLORS.complete}` : 'none',
                     animation: hasActivity && !isSelected ? 'pulse 1.5s infinite' : 'none',

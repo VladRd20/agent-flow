@@ -75,7 +75,7 @@ function ToggleButton({ active, onClick, children, style, activeColor, label, ti
 
 function connectionMeta(status: ConnectionStatus) {
   const color = status === 'watching' ? COLORS.complete
-    : status === 'connected' ? COLORS.idle : COLORS.error
+    : status === 'connected' ? COLORS.holoBase : COLORS.error
   const label = status === 'watching' ? 'WATCHING'
     : status === 'connected' ? 'CONNECTED' : 'OFFLINE'
   return { color, label }

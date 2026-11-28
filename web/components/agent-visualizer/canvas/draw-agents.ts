@@ -8,7 +8,7 @@ import { drawHexagon, glowStroke, snapToDevice, CLAUDE_SPARK_D, OPENAI_LOGO_D, O
 import { getAgentGlowSprite, getGlowSprite } from './render-cache'
 import { getNodeSizeMultiplier } from './node-size'
 import { layoutContextRing } from './context-meter'
-import { getOverlayFrame, MODEL_LINE_GAP, type LabelPlan, type OverlayFrame } from './overlay-layout'
+import { getOverlayFrame, MODEL_LINE_GAP, MODEL_SEP, type LabelPlan, type OverlayFrame } from './overlay-layout'
 import type { EaseContext } from './eased-value-map'
 
 let _claudeSparkPath: Path2D | null = null
@@ -335,6 +335,14 @@ function drawLabelStack(
   ctx.strokeStyle = plan.over ? COLORS.error + '80' : COLORS.labelPlateBorder
   ctx.lineWidth = 1
   ctx.stroke()
+  // State stripe: 3px, state colour, clipped to the plate corners (colour + word carry state without animation)
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(x, y, w, h, 6)
+  ctx.clip()
+  ctx.fillStyle = plan.stateColor
+  ctx.fillRect(x, y, 3, h)
+  ctx.restore()
 
   // Name
   const cx = snapToDevice(x + w / 2, dpr)
@@ -345,18 +353,28 @@ function drawLabelStack(
   ctx.fillStyle = emphasized ? COLORS.textPrimary : COLORS.textDim
   ctx.fillText(plan.name, cx, snapToDevice(nameTop, dpr))
 
-  // Model line, tinted with the node's model-family color
+  // State line: state word in the state colour, then (only when models differ) the model in its family colour
   const nameH = Math.ceil(frame.labelPx * 1.25)
-  let below = nameTop + nameH
+  const modelTop = nameTop + nameH + MODEL_LINE_GAP
+  ctx.font = frame.captionFont
+  ctx.globalAlpha = alpha * plan.alpha * (emphasized ? 1 : 0.9)
+  const stateY = snapToDevice(modelTop, dpr)
   if (plan.modelText) {
-    const modelTop = below + MODEL_LINE_GAP
-    ctx.font = frame.captionFont
+    const lead = plan.stateText + MODEL_SEP
+    const leadW = ctx.measureText(lead).width
+    const startX = snapToDevice(cx - (leadW + ctx.measureText(plan.modelText).width) / 2, dpr)
+    ctx.textAlign = 'left'
+    ctx.fillStyle = plan.stateColor
+    ctx.fillText(lead, startX, stateY)
     ctx.fillStyle = plan.modelColor
-    ctx.globalAlpha = alpha * plan.alpha * (emphasized ? 1 : 0.8)
-    ctx.fillText(plan.modelText, cx, snapToDevice(modelTop, dpr))
-    ctx.globalAlpha = alpha * plan.alpha
-    below = modelTop + Math.ceil(frame.captionPx * 1.25)
+    ctx.fillText(plan.modelText, startX + leadW, stateY)
+    ctx.textAlign = 'center'
+  } else {
+    ctx.fillStyle = plan.stateColor
+    ctx.fillText(plan.stateText, cx, stateY)
   }
+  ctx.globalAlpha = alpha * plan.alpha
+  const below = modelTop + Math.ceil(frame.captionPx * 1.25)
 
   if (plan.bar && plan.tokenText) {
     const barX = snapToDevice(x + (w - columnW) / 2, dpr)

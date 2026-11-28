@@ -8,6 +8,7 @@ import { useDialogFocus } from '@/hooks/use-dialog-focus'
 import { useAutoScroll } from '@/hooks/use-auto-scroll'
 import type { ConversationMessage } from '@/hooks/simulation/types'
 import { COLORS, getStateColor } from '@/lib/colors'
+import { stateLabel } from '@/lib/state-labels'
 import { formatTokens, formatModelName, formatDuration } from '@/lib/utils'
 import { GlassCard } from './glass-card'
 import { PanelHeader, ProgressBar } from './shared-ui'
@@ -200,7 +201,7 @@ export function AgentDetailCard({
       <div className="flex flex-wrap gap-x-3 gap-y-1 mb-3 text-[length:var(--af-fs-meta)] font-mono" style={{ color: COLORS.textDim }}>
         <span>{agent.toolCalls} tools</span>
         <span>{formatDuration(agent.timeAlive)} alive</span>
-        <span className="capitalize" style={{ color: stateColor }}>{agent.state}</span>
+        <span style={{ color: stateColor }}>{stateLabel(agent.state)}</span>
       </div>
 
       {onOpenSession && (

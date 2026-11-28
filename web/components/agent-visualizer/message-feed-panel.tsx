@@ -3,6 +3,7 @@
 import { memo, useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { Agent, Z } from '@/lib/agent-types'
 import { COLORS, ROLE_COLORS, getStateColor } from '@/lib/colors'
+import { stateLabel } from '@/lib/state-labels'
 import type { ConversationMessage } from '@/hooks/simulation/types'
 import { useClickOutside } from '@/hooks/use-click-outside'
 import { useEscapeKey } from '@/hooks/use-escape-key'
@@ -211,7 +212,7 @@ function MessageFeedPanelImpl({
     const preview = latestMessage.content.replace(/\n/g, ' ').slice(0, PREVIEW_MAX)
 
     const collapsedTag = sessionTagFor(agent, sessionLabels)
-    const stateText = agent?.state ? agent.state.charAt(0).toUpperCase() + agent.state.slice(1) : role.label
+    const stateText = agent?.state ? stateLabel(agent.state) : role.label
 
     return (
       <button
@@ -311,7 +312,7 @@ function MessageFeedPanelImpl({
           {agentsWithMessages.map(agentId => {
             const agent = agents.get(agentId)
             const name = agent?.name ?? agentId
-            const color = agent ? getStateColor(agent.state) : COLORS.idle
+            const color = agent ? getStateColor(agent.state) : COLORS.holoBase
             return (
               <TabButton
                 key={agentId}

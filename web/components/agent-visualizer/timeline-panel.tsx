@@ -3,6 +3,7 @@
 import { memo, useRef, useEffect, useMemo, useCallback } from 'react'
 import { TimelineEntry, Z } from '@/lib/agent-types'
 import { COLORS } from '@/lib/colors'
+import { STATE_LABEL } from '@/lib/state-labels'
 import { formatTimelineModels } from '@/lib/timeline-models'
 import { pickMarkerInterval, formatMarker } from '@/lib/timeline-markers'
 import { PanelHeader, SlidingPanel } from './shared-ui'
@@ -38,11 +39,12 @@ const MOBILE_METRICS: TimelineMetrics = { row: 28, header: 22, label: 96, font: 
 // ─── Legend (static DOM — no perf cost) ─────────────────────────────────────
 
 const LEGEND_ITEMS = [
-  { color: COLORS.idle, label: 'Idle' },
-  { color: COLORS.thinking, label: 'Thinking' },
-  { color: COLORS.tool, label: 'Tool Call' },
-  { color: COLORS.error, label: 'Error' },
-  { color: COLORS.complete, label: 'Complete' },
+  { color: COLORS.idle, label: STATE_LABEL.idle },
+  { color: COLORS.thinking, label: STATE_LABEL.thinking },
+  { color: COLORS.tool, label: STATE_LABEL.tool_calling },
+  { color: COLORS.waiting_permission, label: STATE_LABEL.waiting_permission },
+  { color: COLORS.error, label: STATE_LABEL.error },
+  { color: COLORS.complete, label: STATE_LABEL.complete },
 ]
 
 // ─── Canvas-based timeline rendering ────────────────────────────────────────

@@ -4,6 +4,7 @@ import { memo } from 'react'
 
 import { CARD, Z, type AgentState } from '@/lib/agent-types'
 import { COLORS, getStateColor } from '@/lib/colors'
+import { stateLabel } from '@/lib/state-labels'
 import { TranscriptMessage } from './transcript-message'
 import type { ConversationMessage } from '@/hooks/simulation/types'
 import { PanelHeader, SlidingPanel, stopPropagationHandlers } from './shared-ui'
@@ -71,8 +72,8 @@ function AgentChatPanelImpl({
           <span className="text-[length:var(--af-fs-title)] font-mono tracking-wider truncate min-w-0" title={agentName} style={{ color: COLORS.textPrimary }}>
             {agentName.toUpperCase()}
           </span>
-          <span className="text-[length:var(--af-fs-meta)] font-mono capitalize flex-shrink-0" style={{ color: dimToward(stateColor, 0.6) }}>
-            {agentState}
+          <span className="text-[length:var(--af-fs-meta)] font-mono flex-shrink-0" style={{ color: dimToward(stateColor, 0.6) }}>
+            {stateLabel(agentState)}
           </span>
         </PanelHeader>
 
