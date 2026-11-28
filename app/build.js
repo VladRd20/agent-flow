@@ -23,6 +23,17 @@ execSync('npx vite build --config vite.config.app.ts', {
   stdio: 'inherit',
 })
 
+// Geist fonts ship as files next to index.css; keep the OFL licence text with them
+const GEIST = path.join(ROOT, 'web', 'node_modules', 'geist')
+for (const [src, name] of [
+  ['dist/fonts/geist-sans/Geist-Variable.woff2', 'Geist-Variable.woff2'],
+  ['dist/fonts/geist-mono/GeistMono-Variable.woff2', 'GeistMono-Variable.woff2'],
+]) require('fs').copyFileSync(path.join(GEIST, src), path.join(APP_DIR, 'dist', 'webview', name))
+require('fs').copyFileSync(
+  path.join(GEIST, 'LICENSE.txt'),
+  path.join(APP_DIR, 'dist', 'webview', 'Geist-OFL-LICENSE.txt'),
+)
+
 // 2. Bundle the app
 console.log('\n[2/2] Bundling app...')
 esbuild.buildSync({

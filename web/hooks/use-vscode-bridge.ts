@@ -1,5 +1,6 @@
 'use client'
 
+import { applyWaitingEvent, waitingCounts, type WaitingMap } from '@/lib/session-waiting'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { vscodeBridge, type ConnectionStatus, type AgentEvent, type SessionInfo } from '@/lib/vscode-bridge'
 import { SimulationEvent } from '@/lib/agent-types'
@@ -48,6 +49,8 @@ interface BridgeHookResult {
   selectedSessionIdRef: React.RefObject<string | null>
   /** Session IDs that have received events while not selected */
   sessionsWithActivity: Set<string>
+  /** Agents waiting for permission per session id (from the raw event stream, independent of the selected view) */
+  waitingBySession: Map<string, number>
   /** Remove a session from the list */
   removeSession: (sessionId: string) => void
   /** Bumped when the All view must be rebuilt from the buffers (e.g. a tab was closed while in All) */
@@ -91,6 +94,8 @@ export function useVSCodeBridge(): BridgeHookResult {
    *  Prevents the animation frame from processing events in the wrong simulation context. */
   const sessionSwitchPendingRef = useRef(false)
   const [sessionsWithActivity, setSessionsWithActivity] = useState<Set<string>>(new Set())
+  const waitingRef = useRef<WaitingMap>(new Map())
+  const [waitingBySession, setWaitingBySession] = useState<Map<string, number>>(new Map())
   /** Where the outgoing session's delivery stood when a switch began (see takeSwitchCursor). */
   const switchCursorRef = useRef<{ sessionId: string; end: number } | null>(null)
   /** Every session id this client has been told about (list or started). */
@@ -241,6 +246,9 @@ export function useVSCodeBridge(): BridgeHookResult {
           sessionEventsRef.current.set(event.sessionId, buf)
         }
         buf.push(simEvent)
+        if (applyWaitingEvent(waitingRef.current, event.sessionId, event.type, event.payload as Record<string, unknown>)) {
+          setWaitingBySession(waitingCounts(waitingRef.current))
+        }
         // Keep lastActivityTime roughly current (throttled: one state update per 5s per session)
         // Gated by a ref so setSessions isn't even called (no React render
         // scheduled) for the vast majority of events.
@@ -523,6 +531,7 @@ export function useVSCodeBridge(): BridgeHookResult {
     getSessionEventCount,
     takeSwitchCursor,
     sessionsWithActivity,
+    waitingBySession,
     removeSession,
     allRebuildToken,
     rebuildAll,

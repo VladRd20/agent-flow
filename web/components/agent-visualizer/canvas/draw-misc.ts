@@ -3,6 +3,8 @@ import { COLORS } from '@/lib/colors'
 import { measureTextCached } from './render-cache'
 
 const truncateCache = new Map<string, string>()
+/** Drop cached truncations (their widths depend on the loaded font). */
+export function clearTruncateCache(): void { truncateCache.clear() }
 const TRUNCATE_CACHE_MAX = 3000
 
 /** Truncate text with ellipsis to fit within maxWidth pixels (memoized per font/width/text) */

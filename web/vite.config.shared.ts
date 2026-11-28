@@ -33,7 +33,7 @@ export function createBuildConfig(target: BuildTarget): UserConfig {
       },
       // @ts-expect-error — cssFileName is valid in Vite 8 but not yet in @types
       cssFileName: 'index',
-      // Geist woff2 files (design p1 A8) are inlined as data URIs: the standalone server only serves index.js/css
+      // Geist woff2 (design p1 A8) referenced by relative url() are inlined (webview, Next); the standalone app uses absolute /Geist*.woff2 files (fonts-files.css) copied by app/build.js
       assetsInlineLimit: 200_000,
       sourcemap: false,
       minify: true,

@@ -317,7 +317,7 @@ export function beginOverlayFrame(input: OverlayInput): OverlayFrame {
     // agents run different models; when every node shares one model it would just repeat.
     const stateText = STATE_LABEL[agent.state]
     const stateLeadW = measureTextCached(ctx, stateText + MODEL_SEP)
-    const modelText = agent.model && mixedModels
+    const modelText = agent.model && mixedModels && agent.state !== 'waiting_permission'
       ? truncateText(ctx, formatModelName(agent.model), Math.max(24, LABEL_STACK.maxWidth - stateLeadW))
       : null
     const modelW = modelText ? stateLeadW + measureTextCached(ctx, modelText) : measureTextCached(ctx, stateText)

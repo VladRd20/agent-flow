@@ -45,6 +45,9 @@ import { useAttentionBadge } from "@/hooks/use-attention-badge"
 import { useFontsReady } from "@/hooks/use-fonts-ready"
 import { createTimelineCache, mergeTimelineEvents, type TimelineCache } from "@/lib/timeline-merge"
 
+/** Pseudo agent id: the top-bar waiting pill targets a session that is not simulated right now */
+const OTHER_SESSION_PREFIX = "session:"
+
 const SHOW_FINISHED_KEY = "agent-flow:show-finished"
 
 /** Shared empty list so a hidden transcript panel keeps a stable prop. */
@@ -119,12 +122,33 @@ export function AgentVisualizer() {
   // liveAgents is already scoped to the selected session ("All" merges every session)
   const statusSummary = useMemo(() => summarizeAgentStates(liveAgents), [liveAgents])
   // Sessions with an agent waiting for permission (All view: by agent.sessionId; single view: the selected tab)
-  useAttentionBadge(statusSummary.waiting)
   useFontsReady()
-  const waitingSessionIds = useMemo(
-    () => waitingSessionIdsOf(liveAgents, bridge.selectedSessionId, ALL_SESSIONS_ID),
-    [liveAgents, bridge.selectedSessionId],
-  )
+  const waitingSessionIds = useMemo(() => {
+    const ids = waitingSessionIdsOf(liveAgents, bridge.selectedSessionId, ALL_SESSIONS_ID)
+    // Sessions that are not being simulated (other tabs in a single-session view) come from the raw event stream
+    if (bridge.selectedSessionId !== ALL_SESSIONS_ID) {
+      for (const id of bridge.waitingBySession.keys()) if (id !== bridge.selectedSessionId) ids.add(id)
+    }
+    return ids
+  }, [liveAgents, bridge.selectedSessionId, bridge.waitingBySession])
+  // Top-bar summary: simulated agents plus waits in other (unsimulated) sessions
+  const topSummary = useMemo(() => {
+    if (bridge.selectedSessionId === ALL_SESSIONS_ID) return statusSummary
+    let other = 0
+    let firstOther: string | null = null
+    for (const [id, n] of bridge.waitingBySession) {
+      if (id === bridge.selectedSessionId) continue
+      other += n
+      if (!firstOther) firstOther = id
+    }
+    if (other === 0) return statusSummary
+    return {
+      ...statusSummary,
+      waiting: statusSummary.waiting + other,
+      firstWaitingId: statusSummary.firstWaitingId ?? (OTHER_SESSION_PREFIX + firstOther),
+    }
+  }, [statusSummary, bridge.selectedSessionId, bridge.waitingBySession])
+  useAttentionBadge(topSummary.waiting)
 
   const selection = useSelectionState({ agents, toolCalls, discoveries })
   // Arrow-key selection on the canvas keeps focus on the canvas (the detail card must not take it);
@@ -348,9 +372,10 @@ export function AgentVisualizer() {
   }, [])
   // Top-bar waiting jump: select the agent and centre the camera on it
   const jumpToAgent = useCallback((id: string) => {
+    if (id.startsWith(OTHER_SESSION_PREFIX)) { bridge.selectSession(id.slice(OTHER_SESSION_PREFIX.length)); return }
     selection.handleAgentClick(id)
     sendViewCommand('focusAgent', id)
-  }, [selection, sendViewCommand])
+  }, [selection, sendViewCommand, bridge])
   const selectedConversation = selection.selectedAgentId ? (conversations.get(selection.selectedAgentId) || []) : []
 
   // Session runtime — drives the assistant label (CLAUDE vs CODEX) in transcript panels
@@ -618,7 +643,7 @@ export function AgentVisualizer() {
         isVSCode={bridge.isVSCode}
         connectionStatus={bridge.connectionStatus}
         agentCount={liveAgents.size}
-        statusSummary={statusSummary}
+        statusSummary={topSummary}
         onSelectAgent={jumpToAgent}
         waitingSessionIds={waitingSessionIds}
         finishedCount={finishedCount}

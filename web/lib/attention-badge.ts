@@ -6,6 +6,7 @@ export function attentionTitle(base: string, waiting: number): string {
 
 let baseTitle: string | null = null
 let baseIconHref: string | null = null
+let baseIconType: string | null = null
 let iconCreated = false
 let dotIconHref: string | null = null
 
@@ -34,7 +35,7 @@ function buildDotIcon(orig: string | null, color: string): Promise<string> {
       g.fillStyle = '#0a0a1a'; g.fill()
       g.beginPath(); g.arc(46, 18, 12, 0, Math.PI * 2)
       g.fillStyle = color; g.fill()
-      resolve(c.toDataURL('image/png'))
+      try { resolve(c.toDataURL('image/png')) } catch { resolve(orig ?? '') }
     }
     if (!orig) { draw(null); return }
     const img = new Image()
@@ -49,17 +50,20 @@ export function applyAttentionBadge(waiting: number, color: string): void {
   if (typeof document === 'undefined') return
   const link = iconLink()
   if (baseTitle === null) baseTitle = document.title
-  if (baseIconHref === null) baseIconHref = link.getAttribute('href') ?? ''
+  if (baseIconHref === null) { baseIconHref = link.getAttribute('href') ?? ''; baseIconType = link.getAttribute('type') }
   if (waiting > 0) {
     document.title = attentionTitle(baseTitle, waiting)
-    if (dotIconHref) { link.href = dotIconHref; return }
+    if (dotIconHref) { link.type = 'image/png'; link.href = dotIconHref; return }
     void buildDotIcon(baseIconHref || null, color).then((href) => {
       dotIconHref = href
-      if (waitingNow > 0 && href) iconLink().href = href
+      if (waitingNow > 0 && href) { const l = iconLink(); l.type = 'image/png'; l.href = href }
     })
   } else {
     document.title = baseTitle
-    if (baseIconHref) link.href = baseIconHref
+    if (baseIconHref) {
+      if (baseIconType) link.type = baseIconType; else link.removeAttribute('type')
+      link.href = baseIconHref
+    }
     else if (iconCreated) link.remove()
   }
 }

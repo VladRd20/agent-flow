@@ -383,7 +383,10 @@ function MobileTopBar({
       )}
 
       <div ref={menuRef} className="relative flex-shrink-0 flex items-center gap-2 ml-auto pointer-events-auto">
-        <CostChip compact cost={totalCost} tokens={totalTokens} active={showCostOverlay} onToggle={() => onTogglePanel('cost')} />
+        {/* Narrow phones: while the waiting pill is showing, the cost chip steps aside (cost stays in the menu) so the session tabs keep room */}
+        <span className={statusSummary.waiting > 0 ? 'max-[420px]:hidden' : ''}>
+          <CostChip compact cost={totalCost} tokens={totalTokens} active={showCostOverlay} onToggle={() => onTogglePanel('cost')} />
+        </span>
         <CostLiveSummary cost={totalCost} tokens={totalTokens} />
         <OfflinePill status={connectionStatus} />
         <ConnectionDot status={connectionStatus} />
