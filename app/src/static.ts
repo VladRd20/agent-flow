@@ -6,6 +6,7 @@ import * as http from 'http'
 import * as fs from 'fs'
 import * as path from 'path'
 import * as crypto from 'crypto'
+import * as zlib from 'zlib'
 import { FAVICON_LINK_TAGS } from './favicon'
 
 let WEBVIEW_DIR = path.join(__dirname, 'webview')
@@ -88,7 +89,7 @@ const COMMON_HEADERS = {
   'X-Frame-Options': 'DENY',
 }
 
-interface CachedAsset { content: Buffer; etag: string; mtimeMs: number; size: number }
+interface CachedAsset { content: Buffer; etag: string; mtimeMs: number; size: number; gzip?: Buffer }
 const assetCache = new Map<string, CachedAsset>()
 
 /** Read an asset once and keep it in memory; re-read only when mtime/size change. Throws if missing. */
@@ -101,6 +102,31 @@ function loadAsset(filePath: string): CachedAsset {
   const entry = { content, etag, mtimeMs: st.mtimeMs, size: st.size }
   assetCache.set(filePath, entry)
   return entry
+}
+
+/** Compressible text assets only (woff2 is already compressed). */
+const GZIP_EXTS = new Set(['.js', '.css'])
+
+function acceptsGzip(req: http.IncomingMessage): boolean {
+  const h = req.headers['accept-encoding']
+  const v = Array.isArray(h) ? h.join(',') : h
+  if (!v) return false
+  // Honour an explicit q=0 refusal; default (no match / cannot parse) is to send identity.
+  for (const part of v.split(',')) {
+    const [coding, ...params] = part.trim().toLowerCase().split(';')
+    if (coding.trim() !== 'gzip' && coding.trim() !== '*') continue
+    const q = params.map(x => x.trim()).find(x => x.startsWith('q='))
+    if (q !== undefined && !(parseFloat(q.slice(2)) > 0)) continue
+    return true
+  }
+  return false
+}
+
+/** True when ?v= in the request URL equals the current asset version (content-addressed URL). */
+function hasCurrentVersion(rawUrl: string): boolean {
+  const q = rawUrl.split('#', 1)[0].split('?')[1]
+  if (!q) return false
+  try { return new URLSearchParams(q).get('v') === getAssetVersion() } catch { return false }
 }
 
 export function serveStatic(req: http.IncomingMessage, res: http.ServerResponse) {
@@ -140,12 +166,28 @@ export function serveStatic(req: http.IncomingMessage, res: http.ServerResponse)
 
   try {
     const asset = loadAsset(filePath)
+    // Versioned URL: content never changes under it. Stays `private` (not `public`) so the
+    // Cloudflare edge still never stores it. Unversioned/stale ?v= keeps today's no-cache.
+    // If the version never matches, nothing changes from before.
+    const headers: Record<string, string> = { ...COMMON_HEADERS, ETag: asset.etag }
+    if (hasCurrentVersion(req.url || '')) headers['Cache-Control'] = 'private, max-age=31536000, immutable'
+    const canGzip = GZIP_EXTS.has(ext)
+    if (canGzip) headers['Vary'] = 'Accept-Encoding'
     if (req.headers['if-none-match'] === asset.etag) {
-      res.writeHead(304, { ...COMMON_HEADERS, ETag: asset.etag })
+      res.writeHead(304, headers)
       res.end()
       return
     }
-    res.writeHead(200, { ...COMMON_HEADERS, 'Content-Type': mime, ETag: asset.etag })
+    headers['Content-Type'] = mime
+    if (canGzip && acceptsGzip(req)) {
+      // Cached on the asset entry, so it is dropped with the entry when mtime/size change.
+      if (!asset.gzip) asset.gzip = zlib.gzipSync(asset.content, { level: 9 })
+      headers['Content-Encoding'] = 'gzip'
+      res.writeHead(200, headers)
+      res.end(asset.gzip)
+      return
+    }
+    res.writeHead(200, headers)
     res.end(asset.content)
   } catch {
     res.writeHead(404)

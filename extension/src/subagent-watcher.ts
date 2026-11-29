@@ -242,7 +242,11 @@ export function scanSubagentsDir(
   // detected promptly; fall back to a flat watch on platforms without recursive
   // support (Linux). Either way the POLL_FALLBACK_MS poll re-scans recursively.
   if (!session.subagentsDirWatcher && fs.existsSync(session.subagentsDir)) {
-    const onChange = () => {
+    // Only 'rename' (file/dir created, removed, moved) can change the set of subagent files;
+    // appends to existing files are 'change' and are picked up by the per-file watchers/poll.
+    // The POLL_FALLBACK_MS recursive scan stays as backstop if a rename event is ever missed.
+    const onChange = (eventType?: string) => {
+      if (eventType !== undefined && eventType !== 'rename') return
       if (session.subagentsDirDebounce) return
       session.subagentsDirDebounce = setTimeout(() => {
         session.subagentsDirDebounce = null

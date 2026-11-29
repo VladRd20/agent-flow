@@ -15,7 +15,7 @@ import { buildContextPayload } from '../extension/src/context-usage'
 import { TranscriptParser } from '../extension/src/transcript-parser'
 import { readNewFileLines, foldPathCase } from '../extension/src/fs-utils'
 import { scanSubagentsDir, readSubagentNewLines, newestSubagentMtime, clearSubagentTimers, guardWatcher } from '../extension/src/subagent-watcher'
-import { StaleSessionMemo, shouldWatchSession, UnwatchedTracker, WarnLimiter, dropExpiredUnwatched } from './relay-guards'
+import { StaleSessionMemo, shouldWatchSession, UnwatchedTracker, WarnLimiter, dropExpiredUnwatched, SUBAGENT_LIVENESS_MAX_AGE_MS } from './relay-guards'
 import { followSession } from '../extension/src/session-relocation'
 import { handlePermissionDetection } from '../extension/src/permission-detection'
 import { CodexSessionWatcher } from '../extension/src/codex-session-watcher'
@@ -83,8 +83,10 @@ function resolveAgentFlowVersion(): string {
   return '0.0.0'
 }
 
-function log(...args: unknown[]) {
-  if (verbose) console.log(...args)
+/** Verbose-only logging. Pass a thunk so the message string is built only when verbose. */
+function log(...args: Array<unknown | (() => unknown)>) {
+  if (!verbose) return
+  console.log(...args.map(a => (typeof a === 'function' ? (a as () => unknown)() : a)))
 }
 
 // ─── SSE client management ──────────────────────────────────────────────────
@@ -121,6 +123,11 @@ const eventBuffer = new Map<string, AgentEvent[]>()
 
 const unwatchedTracker = new UnwatchedTracker()
 const staleMemo = new StaleSessionMemo()
+/** filePath -> skip-until epoch ms, for transcripts older than SUBAGENT_LIVENESS_MAX_AGE_MS. */
+const oldFileMemo = new Map<string, number>()
+const OLD_FILE_SKIP_MS = 60_000
+/** Delay before a project-dir fs.watch event for an untracked transcript triggers a scan. */
+const PROJECT_WATCH_DEBOUNCE_MS = 300
 const warnLimiter = new WarnLimiter()
 
 /** console.warn at most once per session per minute. */
@@ -141,7 +148,7 @@ function broadcastEvent(event: AgentEvent, fromHook = false) {
     if (typeof m === 'string' && m.length > 0) observedModels.add(m)
   }
   const sid = event.sessionId?.slice(0, SESSION_ID_DISPLAY) || '?'
-  log(`[event] ${event.type} (session ${sid})`)
+  log(() => `[event] ${event.type} (session ${sid})`)
 
   if (event.sessionId) {
     let buf = eventBuffer.get(event.sessionId)
@@ -319,7 +326,7 @@ function resetInactivityTimer(sessionId: string) {
   if (session.inactivityTimer) clearTimeout(session.inactivityTimer)
   session.inactivityTimer = setTimeout(() => {
     if (!session.sessionCompleted && session.sessionDetected) {
-      log(`[session] ${sessionId.slice(0, SESSION_ID_DISPLAY)} inactive`)
+      log(() => `[session] ${sessionId.slice(0, SESSION_ID_DISPLAY)} inactive`)
       session.sessionCompleted = true
       broadcastEvent({
         time: elapsed(sessionId),
@@ -340,7 +347,7 @@ function endSession(sessionId: string, emitComplete: boolean) {
   session.sessionCompleted = true
   if (session.inactivityTimer) { clearTimeout(session.inactivityTimer); session.inactivityTimer = null }
   if (session.permissionTimer) { clearTimeout(session.permissionTimer); session.permissionTimer = null }
-  log(`[session] ${sessionId.slice(0, SESSION_ID_DISPLAY)} ended`)
+  log(() => `[session] ${sessionId.slice(0, SESSION_ID_DISPLAY)} ended`)
   if (emitComplete) {
     broadcastEvent({ time: elapsed(sessionId), type: 'agent_complete', payload: { name: ORCHESTRATOR_NAME, sessionEnd: true }, sessionId })
   }
@@ -463,7 +470,7 @@ async function attachSession(sessionId: string, filePath: string, session: Watch
         if (scanExtra) lastExtraDirsScan = now
         // Entering a worktree moves the transcript to another project folder
         if (followSession(watcherDelegate, parser, session, CLAUDE_DIR, scanExtra)) {
-          log(`[session] ${sessionId.slice(0, SESSION_ID_DISPLAY)} moved to ${session.filePath}`)
+          log(() => `[session] ${sessionId.slice(0, SESSION_ID_DISPLAY)} moved to ${session.filePath}`)
           session.fileWatcher?.close()
           try { session.fileWatcher = watchTranscript() } catch {}
         }
@@ -499,7 +506,7 @@ async function attachSession(sessionId: string, filePath: string, session: Watch
     if (transcriptTailEndsWithClear(filePath, session.fileSize)) endSession(sessionId, true)
   } catch (err) { warnLimited(sessionId, 'Attach /clear check', err) }
 
-  log(`[session] Watching ${sessionId.slice(0, SESSION_ID_DISPLAY)} — "${session.label}"`)
+  log(() => `[session] Watching ${sessionId.slice(0, SESSION_ID_DISPLAY)} — "${session.label}"`)
 }
 
 function readNewLines(sessionId: string) {
@@ -561,7 +568,7 @@ function pruneOldSessions() {
     sessions.delete(sessionId)
     eventBuffer.delete(sessionId)
     warnLimiter.forget(sessionId)
-    log(`[session] Pruned ${sessionId.slice(0, SESSION_ID_DISPLAY)} (idle since completion > ${SESSION_RETENTION_MS}ms)`)
+    log(() => `[session] Pruned ${sessionId.slice(0, SESSION_ID_DISPLAY)} (idle since completion > ${SESSION_RETENTION_MS}ms)`)
   }
 }
 
@@ -569,7 +576,7 @@ function pruneOldSessions() {
 function sweepUnwatchedBuffers() {
   // Buffer only: the seq counter must keep counting (clients drop non-increasing seqs).
   for (const sid of dropExpiredUnwatched(unwatchedTracker, eventBuffer, Date.now(), id => sessions.has(id))) {
-    log(`[buffer] Dropped un-watched hook-only session ${sid.slice(0, SESSION_ID_DISPLAY)}`)
+    log(() => `[buffer] Dropped un-watched hook-only session ${sid.slice(0, SESSION_ID_DISPLAY)}`)
   }
 }
 
@@ -608,7 +615,21 @@ function scanForActiveSessions(workspace: string) {
         const sessionId = path.basename(file, '.jsonl')
         // Already watched: nothing to do (and no stat / subagent walk).
         if (sessions.has(sessionId)) continue
+        // Old-file memo: skip the re-stat of transcripts last seen older than 6 h for
+        // OLD_FILE_SKIP_MS. A project-dir fs.watch event for the file clears it, and it
+        // expires on its own, so if never cleared the file is re-stat'ed after 60 s.
+        const nowMs = Date.now()
+        const skipUntil = oldFileMemo.get(filePath)
+        if (skipUntil !== undefined) {
+          if (skipUntil > nowMs) continue
+          oldFileMemo.delete(filePath)
+        }
         const stat = fs.statSync(filePath)
+        if (nowMs - stat.mtimeMs > SUBAGENT_LIVENESS_MAX_AGE_MS) {
+          if (oldFileMemo.size > 5000) oldFileMemo.clear()
+          oldFileMemo.set(filePath, nowMs + OLD_FILE_SKIP_MS)
+          continue
+        }
 
         // Subagent writes (including nested workflows/wf_*/ files) keep a
         // session alive when the main JSONL is stale. The tree walk is skipped
@@ -619,7 +640,7 @@ function scanForActiveSessions(workspace: string) {
           now: Date.now,
         })
         if (watch) {
-          watchSession(sessionId, filePath).catch(err => log(`[session] watch failed: ${err}`))
+          watchSession(sessionId, filePath).catch(err => log(() => `[session] watch failed: ${err}`))
         }
       }
     } catch {}
@@ -709,7 +730,7 @@ export async function createRelay(options: RelayOptions): Promise<Relay> {
   const mode = resolveRuntimeMode(options.runtime)
   const wantClaude = mode === 'claude' || mode === 'auto'
   const wantCodex = mode === 'codex' || mode === 'auto'
-  log(`[relay] Runtime mode: ${mode} (watching: ${[wantClaude && 'claude', wantCodex && 'codex'].filter(Boolean).join(', ')})`)
+  log(() => `[relay] Runtime mode: ${mode} (watching: ${[wantClaude && 'claude', wantCodex && 'codex'].filter(Boolean).join(', ')})`)
 
   let hookServer: HookServer | null = null
   let scanInterval: NodeJS.Timeout | null = null
@@ -750,7 +771,7 @@ export async function createRelay(options: RelayOptions): Promise<Relay> {
     writeDiscoveryFile(hookPort, workspace)
     try {
       const n = pruneStaleDiscoveryFiles(DISCOVERY_DIR, discoveryFilePath).length
-      if (n) log(`[relay] Pruned ${n} stale discovery file(s)`)
+      if (n) log(() => `[relay] Pruned ${n} stale discovery file(s)`)
     } catch { /* best effort */ }
 
     scanForActiveSessions(workspace)
@@ -763,8 +784,20 @@ export async function createRelay(options: RelayOptions): Promise<Relay> {
     const projectDir = path.join(CLAUDE_DIR, encoded)
     if (fs.existsSync(projectDir)) {
       try {
+        // Appends to an already-tracked session need no scan (skip). Anything else (new or
+        // revived file) is debounced ~300 ms; the 5 s interval remains the backstop.
+        let projectScanTimer: NodeJS.Timeout | null = null
         const pw = fs.watch(projectDir, (_eventType, filename) => {
-          if (filename?.endsWith('.jsonl')) scanForActiveSessions(workspace)
+          const name = filename ? String(filename) : ''
+          if (!name.endsWith('.jsonl')) return
+          if (sessions.has(path.basename(name, '.jsonl'))) return
+          oldFileMemo.delete(path.join(projectDir, name))
+          if (projectScanTimer) return
+          projectScanTimer = setTimeout(() => {
+            projectScanTimer = null
+            scanForActiveSessions(workspace)
+          }, PROJECT_WATCH_DEBOUNCE_MS)
+          projectScanTimer.unref?.()
         })
         pw.on('error', (err) => {
           console.warn('[relay] project dir watcher error (the 5 s scan remains):', err)
@@ -848,7 +881,7 @@ export async function createRelay(options: RelayOptions): Promise<Relay> {
       const cleanupClient = () => {
         closed = true
         clearInterval(heartbeat)
-        if (sseClients.delete(res)) log(`[sse] Client disconnected (${sseClients.size} total)`)
+        if (sseClients.delete(res)) log(() => `[sse] Client disconnected (${sseClients.size} total)`)
       }
       req.on('close', cleanupClient)
       res.on('close', cleanupClient)
@@ -887,7 +920,7 @@ export async function createRelay(options: RelayOptions): Promise<Relay> {
         const finalList = buildSessionList()
         if (finalList.length > 0) sendSSE(res, { type: 'session-list', sessions: finalList })
         sseClients.add(res)
-        log(`[sse] Client connected (${sseClients.size} total)`)
+        log(() => `[sse] Client connected (${sseClients.size} total)`)
       })
     },
 
