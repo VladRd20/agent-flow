@@ -22,6 +22,15 @@ import { WarnLimiter } from './warn-limiter'
 const log = createLogger('SubagentWatcher')
 const warnLimiter = new WarnLimiter()
 
+/**
+ * Appends to existing files arrive as ('change', <name>) and need no tree walk. A 'change'
+ * with a null filename is Windows' buffer-overflow signal (individual events, including
+ * new-file renames, were lost), so it must still rescan.
+ */
+export function shouldRescanOnWatchEvent(eventType?: string, filename?: string | Buffer | null): boolean {
+  return !(eventType === 'change' && filename)
+}
+
 function warnLimited(sessionId: string, what: string, err: unknown): void {
   if (warnLimiter.shouldWarn(sessionId)) log.warn(`${what} failed (session ${sessionId.slice(0, SESSION_ID_DISPLAY)}):`, err)
 }
@@ -245,8 +254,8 @@ export function scanSubagentsDir(
     // Only 'rename' (file/dir created, removed, moved) can change the set of subagent files;
     // appends to existing files are 'change' and are picked up by the per-file watchers/poll.
     // The POLL_FALLBACK_MS recursive scan stays as backstop if a rename event is ever missed.
-    const onChange = (eventType?: string) => {
-      if (eventType !== undefined && eventType !== 'rename') return
+    const onChange = (eventType?: string, filename?: string | Buffer | null) => {
+      if (!shouldRescanOnWatchEvent(eventType, filename)) return
       if (session.subagentsDirDebounce) return
       session.subagentsDirDebounce = setTimeout(() => {
         session.subagentsDirDebounce = null

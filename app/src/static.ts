@@ -18,23 +18,18 @@ export function setWebviewDirForTest(dir: string): void {
 }
 
 /**
- * Asset version stamp (content hash of the built bundle) appended to asset URLs, so a
- * CDN/browser copy of an older build is never reused after a deploy. Computed once per
- * process: the watchdog rebuilds before every start, so a restart picks up a new hash.
+ * Asset version stamp appended to asset URLs, so a CDN/browser copy of an older build is
+ * never reused after a deploy. Derived per request from the two assets' ETags, which
+ * loadAsset already caches by mtime+size, so a rebuild without restart changes it at once.
+ * If an asset is missing it is skipped; if neither loads the stamp is constant (no immutable
+ * claim can then mismatch real content because serving that asset 404s).
  */
-let assetVersion: string | null = null
 function getAssetVersion(): string {
-  if (assetVersion !== null) return assetVersion
-  try {
-    const h = crypto.createHash('sha256')
-    for (const f of ['index.js', 'index.css']) {
-      try { h.update(fs.readFileSync(path.join(WEBVIEW_DIR, f))) } catch { /* missing asset */ }
-    }
-    assetVersion = h.digest('hex').slice(0, 12)
-  } catch {
-    assetVersion = String(Date.now())
+  const h = crypto.createHash('sha256')
+  for (const f of ['index.js', 'index.css']) {
+    try { h.update(loadAsset(path.join(WEBVIEW_DIR, f)).etag) } catch { /* missing asset */ }
   }
-  return assetVersion
+  return h.digest('hex').slice(0, 12)
 }
 
 const htmlShell = (v: string) => `<!DOCTYPE html>
@@ -173,13 +168,19 @@ export function serveStatic(req: http.IncomingMessage, res: http.ServerResponse)
     if (hasCurrentVersion(req.url || '')) headers['Cache-Control'] = 'private, max-age=31536000, immutable'
     const canGzip = GZIP_EXTS.has(ext)
     if (canGzip) headers['Vary'] = 'Accept-Encoding'
-    if (req.headers['if-none-match'] === asset.etag) {
+    const useGzip = canGzip && acceptsGzip(req)
+    const gzTag = asset.etag.slice(0, -1) + '-gz"'
+    const etag = useGzip ? gzTag : asset.etag
+    headers.ETag = etag
+    const inm = req.headers['if-none-match']
+    // Either form matches: same content, only the encoding differs.
+    if (inm && inm.split(',').some(t => { const x = t.trim().replace(/^W\//, ''); return x === asset.etag || x === gzTag })) {
       res.writeHead(304, headers)
       res.end()
       return
     }
     headers['Content-Type'] = mime
-    if (canGzip && acceptsGzip(req)) {
+    if (useGzip) {
       // Cached on the asset entry, so it is dropped with the entry when mtime/size change.
       if (!asset.gzip) asset.gzip = zlib.gzipSync(asset.content, { level: 9 })
       headers['Content-Encoding'] = 'gzip'

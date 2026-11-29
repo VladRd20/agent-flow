@@ -737,6 +737,7 @@ export async function createRelay(options: RelayOptions): Promise<Relay> {
   let pruneInterval: NodeJS.Timeout | null = null
   let unwatchedSweepInterval: NodeJS.Timeout | null = null
   let projectDirWatcher: fs.FSWatcher | null = null
+  let projectScanTimer: NodeJS.Timeout | null = null
 
   if (wantClaude) {
     hookServer = new HookServer()
@@ -786,7 +787,6 @@ export async function createRelay(options: RelayOptions): Promise<Relay> {
       try {
         // Appends to an already-tracked session need no scan (skip). Anything else (new or
         // revived file) is debounced ~300 ms; the 5 s interval remains the backstop.
-        let projectScanTimer: NodeJS.Timeout | null = null
         const pw = fs.watch(projectDir, (_eventType, filename) => {
           const name = filename ? String(filename) : ''
           if (!name.endsWith('.jsonl')) return
@@ -947,6 +947,7 @@ export async function createRelay(options: RelayOptions): Promise<Relay> {
         if (scanInterval) clearInterval(scanInterval)
         if (pruneInterval) clearInterval(pruneInterval)
         if (unwatchedSweepInterval) clearInterval(unwatchedSweepInterval)
+        if (projectScanTimer) { clearTimeout(projectScanTimer); projectScanTimer = null }
         projectDirWatcher?.close()
         for (const session of sessions.values()) releaseSessionResources(session)
       }

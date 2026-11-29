@@ -74,3 +74,20 @@ test('gzip cache is refreshed when the file changes; ETag/304 still work', async
 })
 
 test.after(() => { fs.rmSync(dir, { recursive: true, force: true }) })
+
+test('version follows a rebuild without restart; gzip has its own ETag, either form revalidates', async () => {
+  const v1 = /index\.js\?v=([0-9a-f]+)/.exec((await get('/')).body.toString())![1]
+  fs.writeFileSync(path.join(dir, 'index.js'), 'var rebuilt = 2;\n'.repeat(100))
+  const v2 = /index\.js\?v=([0-9a-f]+)/.exec((await get('/')).body.toString())![1]
+  assert.notEqual(v1, v2)
+  assert.equal((await get(`/index.js?v=${v1}`)).headers['cache-control'], 'private, no-cache')
+  assert.equal((await get(`/index.js?v=${v2}`)).headers['cache-control'], 'private, max-age=31536000, immutable')
+  const id = await get('/index.js')
+  const gz = await get('/index.js', { 'accept-encoding': 'gzip' })
+  assert.match(gz.headers.etag as string, /-gz"$/)
+  assert.notEqual(id.headers.etag, gz.headers.etag)
+  for (const tag of [id.headers.etag as string, gz.headers.etag as string]) {
+    assert.equal((await get('/index.js', { 'if-none-match': tag, 'accept-encoding': 'gzip' })).status, 304)
+    assert.equal((await get('/index.js', { 'if-none-match': tag })).status, 304)
+  }
+})
